@@ -1,0 +1,18 @@
+{
+  "name": "Chrono Lab: Kẻ Du Hành Thời Gian",
+  "short_name": "Chrono Lab",
+  "description": "Web Game giải đố đi cảnh 2D kết hợp Bản sao Thời gian 10s và Vật lý – Quang học – Toán quy luật.",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#38bdf8",
+  "theme_color": "#38bdf8",
+  "icons": [
+    {
+      "src": "/chrono-lab-logo.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    }
+  ]
+}

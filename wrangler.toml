@@ -1,0 +1,13 @@
+name = "chrono-lab"
+main = "server/index.ts"
+compatibility_date = "2026-01-01"
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "chrono-lab-db"
+database_id = "8a4683ad-4fe2-4f58-bbd2-a62481e189ae"
