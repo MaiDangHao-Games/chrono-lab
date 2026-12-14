@@ -15,6 +15,7 @@ chrono-lab/                  (root workspace: c:\Chrono Lab)
 ├── PLAN.md                  # Kiến trúc kỹ thuật & lộ trình triển khai
 ├── TASK.md                  # Checklist tiến độ từng giai đoạn
 ├── AGENTS.md                # Quy tắc bắt buộc cho AI trong suốt dự án
+├── README.md                # Tài liệu giới thiệu GitHub, link live & hướng dẫn chạy/deploy
 ├── index.html
 ├── public/
 │   ├── chrono-lab-logo.jpg  # Logo & favicon chính thức của Chrono Lab

@@ -36,7 +36,7 @@
 - [x] **Bước 7.2**: Đối chiếu tiêu chí toàn bộ Giai đoạn 1–6 (0 lỗi TypeScript cho cả Frontend + `server/index.ts`, build production sạch `2.14s`), sẵn sàng cho kiểm tra tổng quát của người dùng.
 
 ## Giai đoạn 8: Đóng gói GitHub, Tài liệu Học thuật & Thuyết trình
-- [ ] **Bước 8.1**: Chuẩn hóa Git/GitHub, dọn file thừa & viết `README.md` chuyên nghiệp.
+- [x] **Bước 8.1**: Chuẩn hóa Git/GitHub, khởi tạo nhánh `main`, viết `README.md` chuyên nghiệp (đầy đủ logo, link chơi thử `.workers.dev`, giá trị STEM, cơ chế, phím điều khiển & hướng dẫn chạy/deploy).
 - [ ] **Bước 8.2**: Xuất Báo cáo Đồ án, sơ đồ Mermaid, kịch bản Demo 5 phút & 10 câu hỏi phản biện.
 
 ---
@@ -49,3 +49,4 @@
 - **2026-12-14 (Giai đoạn 4 — Bổ sung Phục hồi Năng lượng & Chống lỗi trắng trang)**: Thêm `ErrorBoundary` và chuẩn hóa an toàn dữ liệu `localStorage` cũ trong `useAppStore.ts`, thêm nút **Hồ Sơ / Đăng Nhập** ngay trên `LobbyScreen.tsx`, và bổ sung ngân hàng 8 câu hỏi STEM (`BONUS_RECHARGE_QUESTIONS`) giúp người chơi trả lời phục hồi **+2 Bản sao & +2 lượt Đổi Vật lý** khi dùng hết; xác minh `npm run typecheck && npm run build` 0 lỗi.
 - **2026-12-14 (Giai đoạn 5 — Bước 5.1 – 5.2 hoàn tất)**: Tạo `public/manifest.webmanifest`, cấu hình meta iOS PWA + nút Fullscreen trên `TopNavBar`, xây dựng `MobileGamepadOverlay.tsx` (multi-touch D-pad & cụm kỹ năng) và `RotatePrompt.tsx` (nhắc xoay ngang Android/iOS), bổ sung `engine.dispose()` giải phóng mảng 600 frames/VFX chống rò rỉ RAM và **Auto-Pause** khi rời tab/blur (tạm dừng vật lý + BGM + xóa phím chống kẹt); xác minh `npm run typecheck && npm run build` 0 lỗi.
 - **2026-12-14 (Giai đoạn 6 & 7 — Bước 6.1 – 7.2 & Deploy Production hoàn tất)**: Tạo D1 `chrono-lab-db` (`8a4683ad-4fe2-4f58-bbd2-a62481e189ae`, APAC), migrate 7 bảng thành công, deploy live lên **https://chrono-lab.dangtrung78.workers.dev**; kiểm toán bảo mật `server/index.ts` (PBKDF2 hằng thời gian, chống hack kỷ lục từng màn `MIN_LEVEL_TIME_SEC`, khóa `/api/admin/*` kiểm tra D1, bổ sung API Challenge Room & security headers); chạy QA tự động **7/7 PASS** và xác minh 0 lỗi TypeScript Frontend + Server + build production.
+- **2026-12-14 (Giai đoạn 8 — Bước 8.1 hoàn tất)**: Viết `README.md` chuyên nghiệp (logo, link live `.workers.dev`, bảng STEM 3 Vùng đất, phím điều khiển, hướng dẫn cài đặt & deploy Cloudflare) và khởi tạo sạch Git repository trên nhánh `main` sẵn sàng push GitHub.
