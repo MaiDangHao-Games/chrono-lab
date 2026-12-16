@@ -3,6 +3,7 @@ import { useAppStore } from './store/useAppStore';
 import { audioManager } from './engine/audioManager';
 import { TopNavBar } from './components/TopNavBar';
 import { RotatePrompt } from './components/RotatePrompt';
+import { AuthScreen } from './components/AuthScreen';
 import { LobbyScreen } from './components/LobbyScreen';
 import { ZoneSelectScreen } from './components/ZoneSelectScreen';
 import { GameArenaScreen } from './components/GameArenaScreen';
@@ -38,8 +39,10 @@ export default function App() {
     return () => document.removeEventListener('visibilitychange', onVisibility);
   }, []);
 
+  const inGameplay = screen === 'arena' || screen === 'lab';
+
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${inGameplay ? 'in-gameplay' : ''}`}>
       <div className="sky-decor" aria-hidden="true">
         <div className="cloud cloud-1" />
         <div className="cloud cloud-2" />
@@ -48,6 +51,7 @@ export default function App() {
       <RotatePrompt />
       <TopNavBar />
       <main className="main-content">
+        {screen === 'auth' && <AuthScreen />}
         {screen === 'lobby' && <LobbyScreen />}
         {screen === 'zones' && <ZoneSelectScreen />}
         {screen === 'arena' && <GameArenaScreen />}

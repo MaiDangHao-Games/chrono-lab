@@ -1,13 +1,8 @@
 import {
-  Compass,
-  FlaskConical,
-  Gamepad2,
-  Home,
+  ArrowLeft,
   Maximize2,
   Minimize2,
   Settings,
-  Shield,
-  Trophy,
   UserCircle2,
   Volume2,
   VolumeX,
@@ -15,16 +10,14 @@ import {
 import { useEffect, useState } from 'react';
 import { useAppStore, type ScreenId } from '../store/useAppStore';
 
-const NAV_ITEMS: { id: ScreenId; label: string; icon: typeof Home }[] = [
-  { id: 'lobby', label: 'Trang chủ', icon: Home },
-  { id: 'zones', label: 'Bản đồ', icon: Compass },
-  { id: 'arena', label: 'Sân đấu', icon: Gamepad2 },
-  { id: 'lab', label: 'Phòng Lab', icon: FlaskConical },
-  { id: 'leaderboard', label: 'BXH & Thi đấu', icon: Trophy },
-  { id: 'profile', label: 'Hồ sơ', icon: UserCircle2 },
-  { id: 'admin', label: 'Admin CMS', icon: Shield },
-  { id: 'settings', label: 'Cài đặt', icon: Settings },
-];
+const SCREEN_TITLES: Partial<Record<ScreenId, string>> = {
+  zones: 'Bản Đồ Thế Giới',
+  lab: 'Phòng Lab Tự Do',
+  leaderboard: 'BXH & Thi Đấu',
+  profile: 'Hồ Sơ',
+  admin: 'Admin CMS',
+  settings: 'Cài Đặt',
+};
 
 export function TopNavBar() {
   const screen = useAppStore((s) => s.screen);
@@ -39,6 +32,11 @@ export function TopNavBar() {
     return () => document.removeEventListener('fullscreenchange', onFsChange);
   }, []);
 
+  // Ẩn hoàn toàn thanh điều hướng web ở Đăng nhập (Auth), Trang chủ (Lobby) và Sân đấu (Arena)
+  if (screen === 'auth' || screen === 'lobby' || screen === 'arena') {
+    return null;
+  }
+
   const toggleFullscreen = async () => {
     try {
       if (!document.fullscreenElement) {
@@ -47,66 +45,87 @@ export function TopNavBar() {
         await document.exitFullscreen();
       }
     } catch {
-      // iOS Safari fullscreen is handled via Add to Home Screen (PWA)
+      // iOS Safari uses Add to Home Screen
     }
   };
 
   return (
-    <header className="top-nav">
-      <button
-        type="button"
-        className="brand-btn"
-        onClick={() => setScreen('lobby')}
-        title="Quay về Trang chủ Chrono Lab"
-      >
-        <div className="brand-icon" style={{ overflow: 'hidden', padding: 0 }}>
-          <img
-            src="/chrono-lab-logo.jpg"
-            alt="Chrono Lab Logo"
-            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-          />
-        </div>
-        <div>
-          <div className="brand-title">CHRONO LAB</div>
-          <div className="brand-subtitle">KẺ DU HÀNH THỜI GIAN · v0.1</div>
-        </div>
-      </button>
-
-      <nav className="nav-links" aria-label="Điều hướng chính">
-        {NAV_ITEMS.map(({ id, label, icon: Icon }) => (
-          <button
-            key={id}
-            type="button"
-            className={`nav-pill ${screen === id ? 'active' : ''}`}
-            onClick={() => setScreen(id)}
-          >
-            <Icon size={15} />
-            <span>{label}</span>
-          </button>
-        ))}
+    <header className="slim-nav">
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         <button
           type="button"
-          className="nav-pill"
+          className="game-btn game-btn-cream game-btn-sm"
+          onClick={() => setScreen('lobby')}
+          title="Quay về Trang chủ"
+        >
+          <ArrowLeft size={16} /> Trang chủ
+        </button>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <img
+            src="/chrono-lab-logo.jpg"
+            alt="Chrono Lab"
+            style={{
+              width: 34,
+              height: 34,
+              borderRadius: 10,
+              border: '2.5px solid var(--ink)',
+              objectFit: 'cover',
+            }}
+          />
+          <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '1.1rem' }}>
+            {SCREEN_TITLES[screen] ?? 'Chrono Lab'}
+          </span>
+        </div>
+      </div>
+
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <button
+          type="button"
+          className="icon-circle-btn"
+          style={{ width: 40, height: 40 }}
+          onClick={() => setScreen('profile')}
+          title="Hồ sơ & Tài khoản"
+          aria-label="Hồ sơ"
+        >
+          <UserCircle2 size={18} />
+        </button>
+        <button
+          type="button"
+          className="icon-circle-btn"
+          style={{ width: 40, height: 40 }}
+          onClick={() => setScreen('settings')}
+          title="Cài đặt"
+          aria-label="Cài đặt"
+        >
+          <Settings size={18} />
+        </button>
+        <button
+          type="button"
+          className="icon-circle-btn"
           style={{
+            width: 40,
+            height: 40,
             background: muted ? '#ffe4e6' : '#dcfce7',
             color: muted ? '#be123c' : '#15803d',
           }}
           onClick={toggleMute}
-          title={muted ? 'Bật âm thanh (BGM & SFX)' : 'Tắt âm thanh (Mute)'}
-          aria-label={muted ? 'Bật âm thanh' : 'Tắt âm thanh'}
+          title={muted ? 'Bật âm thanh' : 'Tắt âm thanh'}
+          aria-label="Âm thanh"
         >
-          {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+          {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
         </button>
         <button
           type="button"
-          className="nav-pill"
+          className="icon-circle-btn"
+          style={{ width: 40, height: 40 }}
           onClick={toggleFullscreen}
-          title={isFs ? 'Thoát toàn màn hình' : 'Toàn màn hình (Fullscreen)'}
+          title="Toàn màn hình"
           aria-label="Toàn màn hình"
         >
-          {isFs ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+          {isFs ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
         </button>
-      </nav>
+      </div>
     </header>
   );
 }

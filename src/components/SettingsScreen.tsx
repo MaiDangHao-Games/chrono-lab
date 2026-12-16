@@ -1,23 +1,14 @@
-import { Keyboard, Monitor, Settings, Smartphone, Volume2, VolumeX } from 'lucide-react';
+import { Keyboard, Monitor, Shield, Smartphone, Volume2, VolumeX } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 
 export function SettingsScreen() {
   const settings = useAppStore((s) => s.settings);
   const updateSettings = useAppStore((s) => s.updateSettings);
   const toggleMute = useAppStore((s) => s.toggleMute);
+  const setScreen = useAppStore((s) => s.setScreen);
 
   return (
-    <div>
-      <div className="cartoon-card" style={{ marginBottom: 20 }}>
-        <span className="sticker-badge">
-          <Settings size={14} /> TÙY CHỈNH TRÒ CHƠI
-        </span>
-        <h1 style={{ fontSize: '1.75rem', marginTop: 8 }}>Cài Đặt Phòng Thí Nghiệm</h1>
-        <p style={{ color: 'var(--ink-soft)', fontWeight: 700, marginTop: 2 }}>
-          Mọi thiết lập âm thanh, điều khiển và hiển thị được lưu tự động vào trình duyệt.
-        </p>
-      </div>
-
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
       <div className="settings-grid">
         <section className="cartoon-card">
           <h2 style={{ fontSize: '1.15rem', marginBottom: 14, display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -142,6 +133,30 @@ export function SettingsScreen() {
             </button>
           </div>
         </section>
+      </div>
+
+      <div
+        className="cartoon-card"
+        style={{
+          padding: '14px 20px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 12,
+          flexWrap: 'wrap',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <Shield size={20} color="#7e22ce" />
+          <span style={{ fontWeight: 800 }}>Khu vực Giáo viên / Quản trị viên (Admin CMS)</span>
+        </div>
+        <button
+          type="button"
+          className="game-btn game-btn-violet game-btn-sm"
+          onClick={() => setScreen('admin')}
+        >
+          Mở Admin CMS
+        </button>
       </div>
     </div>
   );

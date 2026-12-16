@@ -8,6 +8,7 @@ import {
 } from '../services/apiClient';
 
 export type ScreenId =
+  | 'auth'
   | 'lobby'
   | 'zones'
   | 'arena'
@@ -124,6 +125,7 @@ interface AppState {
   screen: ScreenId;
   activeLevelId: string;
   activeChallengeCode: string | null;
+  cssLandscape: boolean;
   settings: AppSettings;
   user: UserAccount;
   levelProgress: Record<string, LevelProgressEntry>;
@@ -131,10 +133,12 @@ interface AppState {
   customQuestions: ManagedCoreQuestion[];
 
   setScreen: (screen: ScreenId) => void;
+  setCssLandscape: (enabled: boolean) => void;
   selectLevelOnMap: (levelId: string) => void;
   openLevel: (levelId: string, challengeCode?: string | null) => void;
 
   setUser: (user: UserAccount) => void;
+  enterAsGuest: () => void;
   logoutToGuest: () => void;
   updateAvatar: (avatar: UserAccount['avatar']) => void;
 
@@ -156,29 +160,45 @@ interface AppState {
   toggleMute: () => void;
 }
 
+const INITIAL_USER = readSafeUser();
+
 export const useAppStore = create<AppState>((set, get) => ({
-  screen: 'lobby',
+  screen: INITIAL_USER.role === 'guest' ? 'auth' : 'lobby',
   activeLevelId: 'm-1',
   activeChallengeCode: null,
+  cssLandscape: false,
   settings: readLS(SETTINGS_KEY, DEFAULT_SETTINGS),
-  user: readSafeUser(),
+  user: INITIAL_USER,
   levelProgress: readSafeProgress(),
   runHistory: readSafeHistory(),
   customQuestions: apiClient.loadCustomQuestions(),
 
-  setScreen: (screen) => set({ screen }),
+  setScreen: (screen) =>
+    set((s) => ({
+      screen,
+      cssLandscape: screen === 'arena' || screen === 'lab' ? s.cssLandscape : false,
+    })),
+  setCssLandscape: (enabled) => set({ cssLandscape: enabled }),
   selectLevelOnMap: (levelId) => set({ activeLevelId: levelId }),
   openLevel: (levelId, challengeCode = null) =>
     set({ activeLevelId: levelId, activeChallengeCode: challengeCode, screen: 'arena' }),
 
   setUser: (user) => {
     writeLS(USER_KEY, user);
-    set({ user });
+    set((s) => ({
+      user,
+      screen: s.screen === 'auth' ? 'lobby' : s.screen,
+    }));
+  },
+
+  enterAsGuest: () => {
+    writeLS(USER_KEY, GUEST_USER);
+    set({ user: GUEST_USER, screen: 'lobby' });
   },
 
   logoutToGuest: () => {
     writeLS(USER_KEY, GUEST_USER);
-    set({ user: GUEST_USER });
+    set({ user: GUEST_USER, screen: 'auth' });
   },
 
   updateAvatar: (avatar) =>

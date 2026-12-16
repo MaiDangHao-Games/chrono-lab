@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { Copy, FlaskConical, Gauge, RotateCcw, Sparkles, Zap } from 'lucide-react';
+import { Copy, FlaskConical, Gauge, RotateCcw, RotateCw, Sparkles, Zap } from 'lucide-react';
 import { ChronoPhysicsEngine } from '../engine/physicsEngine';
 import { renderEngineFrame } from '../engine/renderer';
 import type { HudSnapshot, InputState } from '../engine/types';
 import { LEVELS } from '../levels/levelsData';
-import type { FrictionPreset, GravityPreset } from '../store/useAppStore';
+import { useAppStore, type FrictionPreset, type GravityPreset } from '../store/useAppStore';
 import { MobileGamepadOverlay, type TouchInputRef } from './MobileGamepadOverlay';
 
 export function PhysicsLabScreen() {
+  const cssLandscape = useAppStore((s) => s.cssLandscape);
+  const setCssLandscape = useAppStore((s) => s.setCssLandscape);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<ChronoPhysicsEngine | null>(null);
   const touchRef = useRef<TouchInputRef>({
@@ -115,15 +117,22 @@ export function PhysicsLabScreen() {
     const engine = engineRef.current;
     if (!canvas || !engine) return;
     const rect = canvas.getBoundingClientRect();
-    const worldX = ((e.clientX - rect.left) * canvas.width) / rect.width + engine.cameraX;
-    const worldY = ((e.clientY - rect.top) * canvas.height) / rect.height + engine.cameraY;
-    engine.handleCanvasClick(worldX, worldY);
+    let canvasX: number;
+    let canvasY: number;
+    if (cssLandscape) {
+      canvasX = ((e.clientY - rect.top) / rect.height) * canvas.width;
+      canvasY = ((rect.right - e.clientX) / rect.width) * canvas.height;
+    } else {
+      canvasX = ((e.clientX - rect.left) / rect.width) * canvas.width;
+      canvasY = ((e.clientY - rect.top) / rect.height) * canvas.height;
+    }
+    engine.handleCanvasClick(canvasX + engine.cameraX, canvasY + engine.cameraY);
   };
 
   return (
     <div>
       <div
-        className="cartoon-card"
+        className="cartoon-card arena-header-card"
         style={{
           marginBottom: 20,
           display: 'flex',
@@ -143,11 +152,29 @@ export function PhysicsLabScreen() {
             (E/Click) không giới hạn lượt!
           </p>
         </div>
+
+        <button
+          type="button"
+          className={`game-btn game-btn-sm ${cssLandscape ? 'game-btn-gold' : 'game-btn-cream'}`}
+          onClick={() => setCssLandscape(!cssLandscape)}
+        >
+          <RotateCw size={15} /> {cssLandscape ? 'Thoát Xoay Ngang' : 'Xoay Ngang (iOS)'}
+        </button>
       </div>
 
       <div className="lab-layout">
-        <div className="canvas-stage">
+        <div className={`canvas-stage ${cssLandscape ? 'css-landscape-active' : ''}`}>
           <canvas ref={canvasRef} width={1280} height={720} onClick={handleCanvasClick} />
+          {cssLandscape && (
+            <button
+              type="button"
+              className="game-btn game-btn-gold game-btn-sm"
+              style={{ position: 'absolute', top: 12, right: 14, zIndex: 20 }}
+              onClick={() => setCssLandscape(false)}
+            >
+              <RotateCw size={14} /> Thoát xoay
+            </button>
+          )}
           <MobileGamepadOverlay
             touchRef={touchRef}
             recording={hud.cloneMode === 'recording'}
