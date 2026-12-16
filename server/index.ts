@@ -28,12 +28,18 @@ const MIN_LEVEL_TIME_SEC: Record<string, number> = {
   'm-1': 5.0,
   'm-2': 5.5,
   'm-3': 6.0,
+  'm-4': 6.0,
+  'm-5': 6.5,
   'o-1': 5.0,
   'o-2': 5.5,
   'o-3': 6.5,
+  'o-4': 5.5,
+  'o-5': 6.5,
   'q-1': 5.5,
   'q-2': 6.0,
-  'q-3': 7.5,
+  'q-3': 6.5,
+  'q-4': 6.5,
+  'q-5': 7.5,
 };
 
 function json(data: unknown, status = 200): Response {

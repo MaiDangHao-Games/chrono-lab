@@ -14,6 +14,7 @@ import type {
   LaserSegment,
   LevelDefinition,
   MirrorDef,
+  MirrorHitInfo,
   PlatformDef,
   PlayerAction,
   Rect,
@@ -63,6 +64,9 @@ export interface EngineRenderState {
   crates: RuntimeCrate[];
   mirrors: MirrorDef[];
   lasers: LaserSegment[];
+  mirrorHits: MirrorHitInfo[];
+  stemOverlayEnabled: boolean;
+  stemFeedbackMsg: string | null;
   activeTriggers: Set<string>;
   scaleWeights: Map<string, number>;
   mathStepIndex: number;
@@ -94,6 +98,11 @@ export class ChronoPhysicsEngine {
   public crates: RuntimeCrate[] = [];
   public mirrors: MirrorDef[] = [];
   public lasers: LaserSegment[] = [];
+  public mirrorHits: MirrorHitInfo[] = [];
+  public stemOverlayEnabled = true;
+  public stemFeedbackMsg: string | null = null;
+  private stemFeedbackTimer = 0;
+  private lastDecoyPadId: string | null = null;
   public activeTriggers = new Set<string>();
   public scaleWeights = new Map<string, number>();
   public activatedMathPads = new Set<string>();
@@ -178,6 +187,9 @@ export class ChronoPhysicsEngine {
     this.earnedStars = 0;
     this.mathStepIndex = 0;
     this.activatedMathPads.clear();
+    this.stemFeedbackMsg = null;
+    this.stemFeedbackTimer = 0;
+    this.lastDecoyPadId = null;
     this.activeTriggers.clear();
     this.scaleWeights.clear();
     this.tutorialStep = this.level.hasTutorial ? 1 : 0;
@@ -350,6 +362,10 @@ export class ChronoPhysicsEngine {
     this.pausedForBonus = paused;
   }
 
+  public setStemOverlayEnabled(enabled: boolean): void {
+    this.stemOverlayEnabled = enabled;
+  }
+
   public setAutoPaused(paused: boolean): void {
     this.autoPaused = paused;
     if (paused) {
@@ -450,6 +466,12 @@ export class ChronoPhysicsEngine {
     }
     if (this.deathFlashTimer > 0) {
       this.deathFlashTimer = Math.max(0, this.deathFlashTimer - dt);
+    }
+    if (this.stemFeedbackTimer > 0) {
+      this.stemFeedbackTimer = Math.max(0, this.stemFeedbackTimer - dt);
+      if (this.stemFeedbackTimer <= 0) {
+        this.stemFeedbackMsg = null;
+      }
     }
 
     // 1. Update Moving Platforms & Doors/Elevators
@@ -844,21 +866,42 @@ export class ChronoPhysicsEngine {
       }
     }
 
-    // 3. Math Sequence Stone Pads (Fibonacci / Prime order)
-    if (this.level.mathPads.length > 0) {
-      const nextPad = this.level.mathPads.find((pad) => pad.expectedIndex === this.mathStepIndex);
+    // 3. Math Sequence Stone Pads (Fibonacci / Prime / Powers of 2 + Decoy composite pads)
+    const targetPads = this.level.mathPads.filter((p) => p.expectedIndex >= 0);
+    if (targetPads.length > 0) {
+      const nextPad = targetPads.find((pad) => pad.expectedIndex === this.mathStepIndex);
       if (nextPad) {
-        const padZone: Rect = { x: nextPad.x, y: nextPad.y - 10, w: nextPad.w, h: nextPad.h + 12 };
+        const padZone: Rect = { x: nextPad.x - 2, y: nextPad.y - 10, w: nextPad.w + 4, h: nextPad.h + 24 };
         if (
           aabbOverlap(this.player, padZone) ||
           (cloneRect !== null && aabbOverlap(cloneRect, padZone))
         ) {
           this.activatedMathPads.add(nextPad.id);
           this.mathStepIndex++;
+          this.lastDecoyPadId = null;
         }
       }
-      if (this.mathStepIndex >= this.level.mathPads.length) {
-        this.activeTriggers.add(this.level.mathPads[0].triggerId);
+
+      // Check decoy pads (expectedIndex === -1, e.g. composite numbers 4, 9 in Prime level)
+      let onAnyDecoy = false;
+      for (const decoy of this.level.mathPads) {
+        if (decoy.expectedIndex !== -1) continue;
+        const dZone: Rect = { x: decoy.x, y: decoy.y - 8, w: decoy.w, h: decoy.h + 20 };
+        if (aabbOverlap(this.player, dZone)) {
+          onAnyDecoy = true;
+          if (this.lastDecoyPadId !== decoy.id) {
+            this.lastDecoyPadId = decoy.id;
+            this.stemFeedbackMsg = `${decoy.value} là hợp số — không phải số nguyên tố!`;
+            this.stemFeedbackTimer = 2.4;
+            this.vfx.triggerShake(4, 0.16);
+            audioManager.playSfx('hurt');
+          }
+        }
+      }
+      if (!onAnyDecoy) this.lastDecoyPadId = null;
+
+      if (this.mathStepIndex >= targetPads.length) {
+        this.activeTriggers.add(targetPads[0].triggerId);
       }
     }
 
@@ -866,13 +909,14 @@ export class ChronoPhysicsEngine {
     const blockers: Rect[] = [...this.platforms, ...this.crates];
     if (cloneRect) blockers.push(cloneRect);
 
-    const { segments, activatedSensorIds } = traceLasers(
+    const { segments, activatedSensorIds, mirrorHits } = traceLasers(
       this.level.lasers,
       blockers,
       this.mirrors,
       this.level.sensors
     );
     this.lasers = segments;
+    this.mirrorHits = mirrorHits;
 
     for (const sensor of this.level.sensors) {
       if (activatedSensorIds.has(sensor.id)) {
@@ -956,6 +1000,9 @@ export class ChronoPhysicsEngine {
       crates: this.crates,
       mirrors: this.mirrors,
       lasers: this.lasers,
+      mirrorHits: this.mirrorHits,
+      stemOverlayEnabled: this.stemOverlayEnabled,
+      stemFeedbackMsg: this.stemFeedbackMsg,
       activeTriggers: this.activeTriggers,
       scaleWeights: this.scaleWeights,
       mathStepIndex: this.mathStepIndex,
@@ -976,10 +1023,8 @@ export class ChronoPhysicsEngine {
     const cloneTimerRounded = Math.round(this.clone.getRemainingSec() * 10) / 10;
     const elapsedRounded = Math.round(this.elapsedSec * 10) / 10;
     const invertRounded = Math.ceil(this.invertedControlsSec);
-    const mathProgress =
-      this.level.mathPads.length > 0
-        ? `${this.mathStepIndex}/${this.level.mathPads.length}`
-        : '';
+    const targetMathCount = this.level.mathPads.filter((p) => p.expectedIndex >= 0).length;
+    const mathProgress = targetMathCount > 0 ? `${this.mathStepIndex}/${targetMathCount}` : '';
 
     const key = [
       this.clonesLeft,

@@ -4,6 +4,7 @@ import type {
   LaserSegment,
   LaserSensorDef,
   MirrorDef,
+  MirrorHitInfo,
   Rect,
 } from './types';
 
@@ -129,9 +130,10 @@ export function traceLasers(
   blockers: Rect[],
   mirrors: MirrorDef[],
   sensors: LaserSensorDef[]
-): { segments: LaserSegment[]; activatedSensorIds: Set<string> } {
+): { segments: LaserSegment[]; activatedSensorIds: Set<string>; mirrorHits: MirrorHitInfo[] } {
   const segments: LaserSegment[] = [];
   const activatedSensorIds = new Set<string>();
+  const mirrorHits: MirrorHitInfo[] = [];
 
   for (const emitter of emitters) {
     const len = Math.hypot(emitter.dirX, emitter.dirY) || 1;
@@ -199,6 +201,16 @@ export function traceLasers(
         // Reflect vector: r = d - 2(d · n)n (Law of Reflection: i = i')
         const ep = getMirrorEndpoints(bestHit.mirror);
         const dot = dx * ep.nx + dy * ep.ny;
+        const cosIncidence = Math.max(-1, Math.min(1, Math.abs(dot)));
+        const incidenceDeg = Math.round((Math.acos(cosIncidence) * 180) / Math.PI);
+        mirrorHits.push({
+          mirrorId: bestHit.mirror.id,
+          x: bestHit.x,
+          y: bestHit.y,
+          nx: ep.nx,
+          ny: ep.ny,
+          incidenceDeg,
+        });
         dx = dx - 2 * dot * ep.nx;
         dy = dy - 2 * dot * ep.ny;
         const rLen = Math.hypot(dx, dy) || 1;
@@ -212,7 +224,7 @@ export function traceLasers(
     }
   }
 
-  return { segments, activatedSensorIds };
+  return { segments, activatedSensorIds, mirrorHits };
 }
 
 export function segmentIntersectsRect(seg: LaserSegment, r: Rect): boolean {

@@ -557,8 +557,8 @@ button {
 .overworld-path-row {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(205px, 1fr));
+  gap: 16px;
   align-items: stretch;
   padding: 26px 8px 8px;
 }

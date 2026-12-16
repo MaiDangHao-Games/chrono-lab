@@ -78,8 +78,17 @@ export interface LaserSensorDef {
 export interface MathPadDef extends Rect {
   id: string;
   value: number;
-  expectedIndex: number; // 0, 1, 2, ...
+  expectedIndex: number; // 0, 1, 2, ... (-1 = decoy/trap pad!)
   triggerId: string;
+}
+
+export interface MirrorHitInfo {
+  mirrorId: string;
+  x: number;
+  y: number;
+  nx: number;
+  ny: number;
+  incidenceDeg: number;
 }
 
 export interface CoreQuestion {

@@ -538,7 +538,110 @@ export function renderEngineFrame(
     ctx.restore();
   }
 
+  // 13.8 Live STEM Lens Overlay (Vectors P = m*g, Friction F_ms, Optics Normal & i = i')
+  if (state.stemOverlayEnabled) {
+    const drawArrow = (x1: number, y1: number, x2: number, y2: number, color: string, label: string) => {
+      const ang = Math.atan2(y2 - y1, x2 - x1);
+      ctx.save();
+      ctx.strokeStyle = '#1e1b4b';
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.8;
+      ctx.stroke();
+
+      // Arrowhead
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(x2, y2);
+      ctx.lineTo(x2 - Math.cos(ang - 0.5) * 9, y2 - Math.sin(ang - 0.5) * 9);
+      ctx.lineTo(x2 - Math.cos(ang + 0.5) * 9, y2 - Math.sin(ang + 0.5) * 9);
+      ctx.closePath();
+      ctx.fill();
+
+      // Compact pill label
+      ctx.font = '700 11px "JetBrains Mono", monospace';
+      const tw = ctx.measureText(label).width + 10;
+      const lx = x2 - tw / 2;
+      const ly = y2 + (y2 >= y1 ? 6 : -22);
+      ctx.fillStyle = 'rgba(255,253,245,0.92)';
+      ctx.strokeStyle = '#1e1b4b';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(lx, ly, tw, 17, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#1e1b4b';
+      ctx.textAlign = 'center';
+      ctx.fillText(label, lx + tw / 2, ly + 12);
+      ctx.restore();
+    };
+
+    // Moving crates: show live friction force F_ms = μ * m * g
+    for (const c of state.crates) {
+      if (Math.abs(c.vx) > 20) {
+        const cx = c.x + c.w / 2;
+        const cy = c.y + c.h / 2;
+        const fDir = c.vx > 0 ? -1 : 1;
+        const fMs = Math.round(state.friction * c.massKg * Math.abs(state.gravity));
+        drawArrow(cx, cy, cx + fDir * (state.friction === 0.05 ? 24 : 44), cy, '#38bdf8', `Fms=${fMs}N`);
+      }
+    }
+
+    // Optics Mirrors: dashed Normal line + live i = i' angle pill
+    for (const hit of state.mirrorHits) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.moveTo(hit.x - hit.nx * 44, hit.y - hit.ny * 44);
+      ctx.lineTo(hit.x + hit.nx * 44, hit.y + hit.ny * 44);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const label = `i=i′=${hit.incidenceDeg}°`;
+      ctx.font = '700 11px "JetBrains Mono", monospace';
+      const tw = ctx.measureText(label).width + 12;
+      ctx.fillStyle = '#fef08a';
+      ctx.strokeStyle = '#1e1b4b';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(hit.x - tw / 2, hit.y - 38, tw, 19, 7);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#1e1b4b';
+      ctx.textAlign = 'center';
+      ctx.fillText(label, hit.x, hit.y - 25);
+      ctx.restore();
+    }
+  }
+
   ctx.restore();
+
+  // Educational Math Decoy Feedback Pill (screen space)
+  if (state.stemFeedbackMsg) {
+    ctx.save();
+    ctx.font = '700 15px "Fredoka", sans-serif';
+    const tw = ctx.measureText(state.stemFeedbackMsg).width + 30;
+    const bx = vw / 2 - tw / 2;
+    ctx.fillStyle = '#ffe4e6';
+    ctx.strokeStyle = '#be123c';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(bx, 74, tw, 34, 14);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#be123c';
+    ctx.textAlign = 'center';
+    ctx.fillText(state.stemFeedbackMsg, vw / 2, 96);
+    ctx.restore();
+  }
 
   // 14. Brief Red Flash on Hazard Respawn
   if (state.deathFlashTimer > 0) {

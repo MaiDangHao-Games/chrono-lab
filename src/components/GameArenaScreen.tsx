@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Copy,
+  FlaskConical,
   Gauge,
   HelpCircle,
   PauseCircle,
@@ -99,6 +100,7 @@ export function GameArenaScreen() {
   const [rechargeToast, setRechargeToast] = useState<string | null>(null);
   const [autoPaused, setAutoPaused] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
+  const [stemLens, setStemLens] = useState(true);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -386,6 +388,24 @@ export function GameArenaScreen() {
 
             {/* Right: Icon-Only Utilities */}
             <div style={{ display: 'flex', gap: 6, pointerEvents: 'auto' }}>
+              <button
+                type="button"
+                className="icon-circle-btn"
+                style={{
+                  width: 38,
+                  height: 38,
+                  background: stemLens ? '#fef08a' : '#ffffff',
+                }}
+                onClick={() => {
+                  const next = !stemLens;
+                  setStemLens(next);
+                  engineRef.current?.setStemOverlayEnabled(next);
+                }}
+                title={stemLens ? 'Tắt Kính Lúp STEM (Vector & Góc)' : 'Bật Kính Lúp STEM (Vector & Góc)'}
+                aria-label="Kính Lúp STEM"
+              >
+                <FlaskConical size={17} color="#0284c7" />
+              </button>
               <button
                 type="button"
                 className="icon-circle-btn"
