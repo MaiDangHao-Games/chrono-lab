@@ -195,6 +195,22 @@ export default {
         const body = (await request.json()) as { username?: string; password?: string };
         const username = body.username?.trim().toLowerCase() ?? '';
         const password = body.password ?? '';
+
+        // Auto-seed default demo admin account in D1 on first admin login if not created yet
+        if (username === 'admin' && password === 'admin123') {
+          const existingAdmin = await env.DB.prepare('SELECT id FROM users WHERE username = ?')
+            .bind('admin')
+            .first();
+          if (!existingAdmin) {
+            const { hash, salt } = await hashPassword('admin123');
+            await env.DB.prepare(
+              'INSERT INTO users (id, username, display_name, password_hash, password_salt, avatar, role) VALUES (?, ?, ?, ?, ?, ?, ?)'
+            )
+              .bind('admin-root', 'admin', 'Giáo viên Admin', hash, salt, 'inventor', 'admin')
+              .run();
+          }
+        }
+
         const row = await env.DB.prepare(
           'SELECT id, username, display_name, password_hash, password_salt, avatar, role, banned FROM users WHERE username = ?'
         )
@@ -229,6 +245,33 @@ export default {
             role: row.role,
           },
         });
+      }
+
+      if (path === '/api/auth/avatar' && request.method === 'POST') {
+        const auth = await verifyToken(request, secret);
+        if (!auth) return json({ error: 'Chưa đăng nhập.' }, 401);
+        const body = (await request.json()) as { avatar?: string };
+        const allowed = ['scientist', 'astronaut', 'inventor', 'quantum'];
+        const avatar = body.avatar && allowed.includes(body.avatar) ? body.avatar : 'scientist';
+        await env.DB.prepare('UPDATE users SET avatar = ? WHERE id = ?').bind(avatar, auth.id).run();
+        return json({ ok: true, avatar });
+      }
+
+      // --- PROGRESS (GET user cloud progress & history) ---
+      if (path === '/api/progress' && request.method === 'GET') {
+        const auth = await verifyToken(request, secret);
+        if (!auth) return json({ error: 'Chưa đăng nhập.' }, 401);
+        const { results: progRows } = await env.DB.prepare(
+          'SELECT level_id AS levelId, stars, best_time_sec AS bestTimeSec, min_clones AS minClones FROM level_progress WHERE user_id = ?'
+        )
+          .bind(auth.id)
+          .all();
+        const { results: histRows } = await env.DB.prepare(
+          'SELECT id, level_id AS levelId, level_code AS levelCode, level_name AS levelName, zone_id AS zoneId, stars, clones_used AS clonesUsed, time_sec AS timeSec, core_wrong_attempts AS coreWrongAttempts, completed_at AS completedAt FROM run_history WHERE user_id = ? ORDER BY id DESC LIMIT 15'
+        )
+          .bind(auth.id)
+          .all();
+        return json({ progress: progRows, history: histRows });
       }
 
       // --- PROGRESS (Anti-Cheat Per-Level Minimum Time Validation) ---
@@ -312,42 +355,121 @@ export default {
         return json({ entries: results });
       }
 
-      // --- CHALLENGE ROOMS (6-Char Code + Polling 3s) ---
+      // --- CHALLENGE ROOMS (6-Char Code + Polling 3s, works for both Accounts & Guests) ---
       if (path === '/api/challenges/create' && request.method === 'POST') {
         const auth = await verifyToken(request, secret);
-        if (!auth) return json({ error: 'Cần đăng nhập để tạo phòng online.' }, 401);
-        const body = (await request.json()) as { levelId?: string; displayName?: string };
+        const body = (await request.json()) as { levelId?: string; displayName?: string; userId?: string };
+        const userId = auth?.id || body.userId || `guest-${crypto.randomUUID().slice(0, 8)}`;
         const levelId = body.levelId && MIN_LEVEL_TIME_SEC[body.levelId] ? body.levelId : 'm-1';
         const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
         let code = '';
         for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
-        const hostName = (body.displayName?.trim() || auth.username).slice(0, 32);
+        const hostName = (body.displayName?.trim() || auth?.username || 'Khách').slice(0, 32);
 
         await env.DB.prepare(
           'INSERT INTO challenge_rooms (code, host_user_id, host_name, level_id) VALUES (?, ?, ?, ?)'
         )
-          .bind(code, auth.id, hostName, levelId)
+          .bind(code, userId, hostName, levelId)
           .run();
         await env.DB.prepare(
           'INSERT INTO challenge_participants (room_code, user_id, display_name) VALUES (?, ?, ?)'
         )
-          .bind(code, auth.id, hostName)
+          .bind(code, userId, hostName)
           .run();
 
-        return json({ code, hostName, levelId });
+        return json({
+          code,
+          hostName,
+          levelId,
+          createdAt: new Date().toISOString(),
+          participants: [
+            { userId, displayName: hostName, finished: false, timeSec: null, clonesUsed: null, stars: null },
+          ],
+        });
+      }
+
+      if (path === '/api/challenges/join' && request.method === 'POST') {
+        const auth = await verifyToken(request, secret);
+        const body = (await request.json()) as { code?: string; displayName?: string; userId?: string };
+        const code = (body.code || '').trim().toUpperCase();
+        if (!/^[A-Z0-9]{6}$/.test(code)) return json({ error: 'Mã phòng 6 ký tự không hợp lệ.' }, 400);
+        const room = await env.DB.prepare(
+          'SELECT code, host_name AS hostName, level_id AS levelId, created_at AS createdAt FROM challenge_rooms WHERE code = ?'
+        )
+          .bind(code)
+          .first<{ code: string; hostName: string; levelId: string; createdAt: string }>();
+        if (!room) return json({ error: `Không tìm thấy phòng thử thách mã "${code}".` }, 404);
+
+        const userId = auth?.id || body.userId || `guest-${crypto.randomUUID().slice(0, 8)}`;
+        const displayName = (body.displayName?.trim() || auth?.username || 'Khách').slice(0, 32);
+        await env.DB.prepare(
+          'INSERT OR IGNORE INTO challenge_participants (room_code, user_id, display_name) VALUES (?, ?, ?)'
+        )
+          .bind(code, userId, displayName)
+          .run();
+
+        const { results } = await env.DB.prepare(
+          'SELECT user_id AS userId, display_name AS displayName, finished, time_sec AS timeSec, clones_used AS clonesUsed, stars FROM challenge_participants WHERE room_code = ?'
+        )
+          .bind(code)
+          .all();
+        return json({
+          ...room,
+          participants: results.map((p) => ({ ...p, finished: Boolean(p.finished) })),
+        });
+      }
+
+      if (path.startsWith('/api/challenges/') && path.endsWith('/submit') && request.method === 'POST') {
+        const parts = path.split('/');
+        const code = parts[parts.length - 2].toUpperCase();
+        const auth = await verifyToken(request, secret);
+        const body = (await request.json()) as {
+          userId?: string;
+          displayName?: string;
+          timeSec: number;
+          clonesUsed: number;
+          stars: number;
+        };
+        const room = await env.DB.prepare('SELECT level_id AS levelId FROM challenge_rooms WHERE code = ?')
+          .bind(code)
+          .first<{ levelId: string }>();
+        if (!room) return json({ error: 'Phòng không tồn tại.' }, 404);
+        const minSec = MIN_LEVEL_TIME_SEC[room.levelId] ?? 5.0;
+        if (typeof body.timeSec !== 'number' || body.timeSec < minSec) {
+          return json({ error: 'Thời gian nộp không hợp lệ.' }, 400);
+        }
+        const userId = auth?.id || body.userId || 'guest';
+        const displayName = (body.displayName?.trim() || auth?.username || 'Khách').slice(0, 32);
+        await env.DB.prepare(
+          `INSERT INTO challenge_participants (room_code, user_id, display_name, finished, time_sec, clones_used, stars, updated_at)
+           VALUES (?, ?, ?, 1, ?, ?, ?, datetime('now'))
+           ON CONFLICT(room_code, user_id) DO UPDATE SET
+             finished = 1, time_sec = excluded.time_sec, clones_used = excluded.clones_used,
+             stars = excluded.stars, updated_at = datetime('now')`
+        )
+          .bind(code, userId, displayName, body.timeSec, body.clonesUsed, body.stars)
+          .run();
+        return json({ ok: true });
       }
 
       if (path.startsWith('/api/challenges/') && request.method === 'GET') {
         const code = path.split('/').pop()!.toUpperCase();
         if (!/^[A-Z0-9]{6}$/.test(code)) return json({ error: 'Mã phòng 6 ký tự không hợp lệ.' }, 400);
-        const room = await env.DB.prepare('SELECT * FROM challenge_rooms WHERE code = ?').bind(code).first();
+        const room = await env.DB.prepare(
+          'SELECT code, host_name AS hostName, level_id AS levelId, created_at AS createdAt FROM challenge_rooms WHERE code = ?'
+        )
+          .bind(code)
+          .first<{ code: string; hostName: string; levelId: string; createdAt: string }>();
         if (!room) return json({ error: 'Không tìm thấy phòng thử thách.' }, 404);
         const { results } = await env.DB.prepare(
           'SELECT user_id AS userId, display_name AS displayName, finished, time_sec AS timeSec, clones_used AS clonesUsed, stars FROM challenge_participants WHERE room_code = ?'
         )
           .bind(code)
           .all();
-        return json({ room, participants: results });
+        return json({
+          ...room,
+          participants: results.map((p) => ({ ...p, finished: Boolean(p.finished) })),
+        });
       }
 
       // --- PUBLIC CORE QUESTIONS ---

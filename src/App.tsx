@@ -16,6 +16,11 @@ import { SettingsScreen } from './components/SettingsScreen';
 export default function App() {
   const screen = useAppStore((s) => s.screen);
   const settings = useAppStore((s) => s.settings);
+  const syncCloudData = useAppStore((s) => s.syncCloudData);
+
+  useEffect(() => {
+    void syncCloudData();
+  }, [syncCloudData]);
 
   useEffect(() => {
     return audioManager.initAutoUnlock();

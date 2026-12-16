@@ -43,15 +43,39 @@ export function LeaderboardScreen() {
   const [joinCodeInput, setJoinCodeInput] = useState('');
   const [activeRoom, setActiveRoom] = useState<ChallengeRoom | null>(null);
   const [roomError, setRoomError] = useState<string | null>(null);
+  const [cloudRanks, setCloudRanks] = useState<RankEntry[]>([]);
 
   const isLocalhost = apiClient.isLocalhost();
+
+  // Fetch real Cloudflare D1 Leaderboard when online
+  useEffect(() => {
+    if (isLocalhost) return;
+    let alive = true;
+    void apiClient.fetchLeaderboard(filter).then((entries) => {
+      if (!alive) return;
+      setCloudRanks(
+        entries.map((e) => ({
+          player: e.player,
+          zone: filter,
+          stars: Number(e.stars),
+          clonesUsed: Number(e.clonesUsed),
+          bestTimeSec: Number(e.bestTimeSec),
+        }))
+      );
+    });
+    return () => {
+      alive = false;
+    };
+  }, [filter, isLocalhost]);
 
   // Polling 3s for Challenge Room status (cleaned up strictly on unmount/room change)
   useEffect(() => {
     if (!activeRoom) return;
+    const code = activeRoom.code;
     const intervalId = window.setInterval(() => {
-      const updated = apiClient.getChallengeRoom(activeRoom.code);
-      if (updated) setActiveRoom({ ...updated });
+      void apiClient.getChallengeRoom(code).then((updated) => {
+        if (updated) setActiveRoom({ ...updated });
+      });
     }, 3000);
     return () => window.clearInterval(intervalId);
   }, [activeRoom?.code]);
@@ -67,37 +91,45 @@ export function LeaderboardScreen() {
   const myClones = myZoneEntries.reduce((s, [, p]) => s + p.minClones, 0);
   const myTime = myZoneEntries.reduce((s, [, p]) => s + p.bestTimeSec, 0);
 
-  const combinedRows: RankEntry[] = [
-    ...SEED_RANKS.filter((r) => filter === 'all' || r.zone === filter),
-    ...(myStars > 0
-      ? [
-          {
-            player: `${user.displayName} (Bạn)`,
-            zone: filter,
-            stars: myStars,
-            clonesUsed: myClones,
-            bestTimeSec: Math.round(myTime * 10) / 10,
-            isCurrentUser: true,
-          },
+  const combinedRows: RankEntry[] = (
+    !isLocalhost && cloudRanks.length > 0
+      ? cloudRanks
+      : [
+          ...SEED_RANKS.filter((r) => filter === 'all' || r.zone === filter),
+          ...(myStars > 0
+            ? [
+                {
+                  player: `${user.displayName} (Bạn)`,
+                  zone: filter,
+                  stars: myStars,
+                  clonesUsed: myClones,
+                  bestTimeSec: Math.round(myTime * 10) / 10,
+                  isCurrentUser: true,
+                },
+              ]
+            : []),
         ]
-      : []),
-  ].sort((a, b) => {
+  ).sort((a, b) => {
     if (b.stars !== a.stars) return b.stars - a.stars;
     if (a.clonesUsed !== b.clonesUsed) return a.clonesUsed - b.clonesUsed;
     return a.bestTimeSec - b.bestTimeSec;
   });
 
-  const handleCreateRoom = () => {
+  const handleCreateRoom = async () => {
     setRoomError(null);
-    const room = apiClient.createChallengeRoom(user, selectedLevelId);
-    setActiveRoom(room);
+    try {
+      const room = await apiClient.createChallengeRoom(user, selectedLevelId);
+      setActiveRoom(room);
+    } catch (err) {
+      setRoomError(err instanceof Error ? err.message : 'Không thể tạo phòng.');
+    }
   };
 
-  const handleJoinRoom = (e: React.FormEvent) => {
+  const handleJoinRoom = async (e: React.FormEvent) => {
     e.preventDefault();
     setRoomError(null);
     try {
-      const room = apiClient.joinChallengeRoom(joinCodeInput, user);
+      const room = await apiClient.joinChallengeRoom(joinCodeInput, user);
       setActiveRoom(room);
       setJoinCodeInput('');
     } catch (err) {

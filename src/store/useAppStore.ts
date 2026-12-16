@@ -138,6 +138,7 @@ interface AppState {
   openLevel: (levelId: string, challengeCode?: string | null) => void;
 
   setUser: (user: UserAccount) => void;
+  syncCloudData: () => Promise<void>;
   enterAsGuest: () => void;
   logoutToGuest: () => void;
   updateAvatar: (avatar: UserAccount['avatar']) => void;
@@ -189,14 +190,54 @@ export const useAppStore = create<AppState>((set, get) => ({
       user,
       screen: s.screen === 'auth' ? 'lobby' : s.screen,
     }));
+    void get().syncCloudData();
+  },
+
+  syncCloudData: async () => {
+    const [cloudProgress, cloudQuestions] = await Promise.all([
+      apiClient.fetchUserProgress(),
+      apiClient.fetchCustomQuestions(),
+    ]);
+
+    set((state) => {
+      let nextProgress = state.levelProgress;
+      let nextHistory = state.runHistory;
+
+      if (cloudProgress) {
+        const merged = { ...state.levelProgress };
+        for (const p of cloudProgress.progress) {
+          const prev = merged[p.levelId];
+          merged[p.levelId] = {
+            stars: Math.max(prev?.stars ?? 0, p.stars),
+            bestTimeSec: prev ? Math.min(prev.bestTimeSec, p.bestTimeSec) : p.bestTimeSec,
+            minClones: prev ? Math.min(prev.minClones, p.minClones) : p.minClones,
+          };
+        }
+        nextProgress = merged;
+        writeLS(PROGRESS_KEY, nextProgress);
+
+        if (cloudProgress.history.length > 0) {
+          nextHistory = cloudProgress.history.slice(0, 15);
+          writeLS(HISTORY_KEY, nextHistory);
+        }
+      }
+
+      return {
+        levelProgress: nextProgress,
+        runHistory: nextHistory,
+        customQuestions: cloudQuestions,
+      };
+    });
   },
 
   enterAsGuest: () => {
+    apiClient.clearToken();
     writeLS(USER_KEY, GUEST_USER);
     set({ user: GUEST_USER, screen: 'lobby' });
   },
 
   logoutToGuest: () => {
+    apiClient.clearToken();
     writeLS(USER_KEY, GUEST_USER);
     set({ user: GUEST_USER, screen: 'auth' });
   },
@@ -205,6 +246,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     set((state) => {
       const next = { ...state.user, avatar };
       writeLS(USER_KEY, next);
+      void apiClient.updateAvatar(avatar);
       return { user: next };
     }),
 
@@ -245,12 +287,17 @@ export const useAppStore = create<AppState>((set, get) => ({
     writeLS(HISTORY_KEY, nextHistory);
 
     if (state.activeChallengeCode) {
-      apiClient.submitChallengeResult(state.activeChallengeCode, state.user, {
+      void apiClient.submitChallengeResult(state.activeChallengeCode, state.user, {
         timeSec: roundedTime,
         clonesUsed: payload.clonesUsed,
         stars: payload.stars,
       });
     }
+
+    void apiClient.saveProgress({
+      ...payload,
+      timeSec: roundedTime,
+    });
 
     set({ levelProgress: nextProgress, runHistory: nextHistory });
   },
@@ -262,6 +309,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         ? state.customQuestions.map((item) => (item.id === q.id ? q : item))
         : [q, ...state.customQuestions];
       apiClient.saveCustomQuestions(next);
+      void apiClient.upsertCustomQuestionRemote(q);
       return { customQuestions: next };
     }),
 
@@ -269,6 +317,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     set((state) => {
       const next = state.customQuestions.filter((item) => item.id !== id);
       apiClient.saveCustomQuestions(next);
+      void apiClient.deleteCustomQuestionRemote(id);
       return { customQuestions: next };
     }),
 

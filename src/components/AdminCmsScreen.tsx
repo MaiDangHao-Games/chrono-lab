@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   BarChart3,
   BookOpen,
@@ -26,7 +26,14 @@ export function AdminCmsScreen() {
   const setScreen = useAppStore((s) => s.setScreen);
 
   const [tab, setTab] = useState<'stats' | 'questions' | 'users'>('questions');
-  const [users, setUsers] = useState<UserAccount[]>(() => apiClient.listUsers());
+  const [users, setUsers] = useState<UserAccount[]>([]);
+  const [cloudStats, setCloudStats] = useState<{ totalUsers: number; totalRuns: number } | null>(null);
+
+  useEffect(() => {
+    if (user.role !== 'admin') return;
+    void apiClient.fetchAdminUsers().then(setUsers);
+    void apiClient.fetchAdminStats().then(setCloudStats);
+  }, [user.role]);
 
   // Question editor form state
   const [editId, setEditId] = useState<string | null>(null);
@@ -174,7 +181,7 @@ export function AdminCmsScreen() {
             type="button"
             className={`game-btn game-btn-sm ${tab === 'users' ? 'game-btn-sky' : 'game-btn-cream'}`}
             onClick={() => {
-              setUsers(apiClient.listUsers());
+              void apiClient.fetchAdminUsers().then(setUsers);
               setTab('users');
             }}
           >
@@ -188,7 +195,7 @@ export function AdminCmsScreen() {
           <div className="cartoon-card">
             <span className="sticker-badge">TỔNG NGƯỜI CHƠI</span>
             <div style={{ fontFamily: 'var(--font-display)', fontSize: '2.4rem', marginTop: 8, color: '#0284c7' }}>
-              {users.length}
+              {cloudStats?.totalUsers ?? users.length}
             </div>
             <p style={{ fontWeight: 700, color: 'var(--ink-soft)' }}>
               Tài khoản đã đăng ký trong hệ thống
@@ -198,7 +205,7 @@ export function AdminCmsScreen() {
           <div className="cartoon-card">
             <span className="sticker-badge" style={{ background: '#bbf7d0' }}>LƯỢT HOÀN THÀNH</span>
             <div style={{ fontFamily: 'var(--font-display)', fontSize: '2.4rem', marginTop: 8, color: '#15803d' }}>
-              {runHistory.length}
+              {cloudStats?.totalRuns ?? runHistory.length}
             </div>
             <p style={{ fontWeight: 700, color: 'var(--ink-soft)' }}>
               Số lượt vượt Trạm Lõi gần đây
@@ -409,7 +416,7 @@ export function AdminCmsScreen() {
                           type="button"
                           className={`game-btn game-btn-sm ${u.banned ? 'game-btn-green' : 'game-btn-coral'}`}
                           style={{ padding: '5px 12px', fontSize: '0.78rem' }}
-                          onClick={() => setUsers(apiClient.toggleBanUser(u.id))}
+                          onClick={() => void apiClient.toggleBanUser(u.id).then(setUsers)}
                         >
                           {u.banned ? 'Mở khóa' : 'Khóa'}
                         </button>
