@@ -167,7 +167,12 @@ export default {
     try {
       // --- AUTH ---
       if (path === '/api/auth/register' && request.method === 'POST') {
-        const body = (await request.json()) as { username?: string; password?: string; displayName?: string };
+        const body = (await request.json()) as {
+          username?: string;
+          password?: string;
+          displayName?: string;
+          role?: string;
+        };
         const username = body.username?.trim().toLowerCase();
         const password = body.password ?? '';
         if (!username || !/^[a-z0-9_]{3,24}$/.test(username) || password.length < 4) {
@@ -178,7 +183,7 @@ export default {
 
         const id = crypto.randomUUID();
         const { hash, salt } = await hashPassword(password);
-        const role = username === 'admin' ? 'admin' : 'player';
+        const role = username === 'admin' || body.role === 'admin' ? 'admin' : 'player';
         const displayName = (body.displayName?.trim() || username).slice(0, 32);
 
         await env.DB.prepare(

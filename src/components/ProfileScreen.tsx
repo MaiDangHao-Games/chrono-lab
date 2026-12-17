@@ -1,18 +1,15 @@
-import { useState } from 'react';
 import {
   Award,
   CheckCircle2,
   Clock,
   Copy,
   Flame,
-  LogIn,
   LogOut,
   Shield,
-  UserPlus,
 } from 'lucide-react';
 import { ZONES } from '../data/zones';
 import type { CharacterSkin } from '../engine/spriteManager';
-import { apiClient, type UserAccount } from '../services/apiClient';
+import type { UserAccount } from '../services/apiClient';
 import { useAppStore } from '../store/useAppStore';
 import { ChibiHero } from './cartoon/ChibiHero';
 import { StarRating } from './cartoon/StarRating';
@@ -33,17 +30,10 @@ export function ProfileScreen() {
   const characterSkin = useAppStore((s) => s.settings.characterSkin);
   const levelProgress = useAppStore((s) => s.levelProgress);
   const runHistory = useAppStore((s) => s.runHistory);
-  const setUser = useAppStore((s) => s.setUser);
   const logoutToGuest = useAppStore((s) => s.logoutToGuest);
   const updateAvatar = useAppStore((s) => s.updateAvatar);
   const updateSettings = useAppStore((s) => s.updateSettings);
   const setScreen = useAppStore((s) => s.setScreen);
-
-  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
-  const [username, setUsername] = useState('');
-  const [displayName, setDisplayName] = useState('');
-  const [password, setPassword] = useState('');
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const totalStars = Object.values(levelProgress).reduce((sum, p) => sum + p.stars, 0);
   const totalLevels = ZONES.reduce((sum, z) => sum + z.levels.length, 0);
@@ -103,28 +93,10 @@ export function ProfileScreen() {
     },
   ];
 
-  const handleAuthSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMsg(null);
-    try {
-      const account =
-        authMode === 'login'
-          ? await apiClient.login(username, password)
-          : await apiClient.register(username, password, displayName);
-      setUser(account);
-      setUsername('');
-      setPassword('');
-      setDisplayName('');
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Có lỗi xảy ra.');
-    }
-  };
-
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      {/* Top Profile Summary + Auth Panel */}
-      <div className="settings-grid">
-        <section className="cartoon-card" style={{ background: 'linear-gradient(180deg, #ffffff 0%, #fef9c3 100%)' }}>
+      {/* Clean Profile Summary Card (Login/Register is now dedicated in AuthScreen) */}
+      <section className="cartoon-card" style={{ background: 'linear-gradient(180deg, #ffffff 0%, #fef9c3 100%)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
                 <div
@@ -167,7 +139,15 @@ export function ProfileScreen() {
                   <Shield size={15} /> Mở Admin CMS
                 </button>
               )}
-              {user.role !== 'guest' && (
+              {user.role === 'guest' ? (
+                <button
+                  type="button"
+                  className="game-btn game-btn-sky game-btn-sm"
+                  onClick={logoutToGuest}
+                >
+                  Đăng nhập / Đăng ký
+                </button>
+              ) : (
                 <button
                   type="button"
                   className="game-btn game-btn-coral game-btn-sm"
@@ -242,87 +222,6 @@ export function ProfileScreen() {
             ))}
           </div>
         </section>
-
-        {/* Register / Login Box */}
-        <section className="cartoon-card">
-          <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
-            <button
-              type="button"
-              className={`game-btn game-btn-sm ${authMode === 'login' ? 'game-btn-sky' : 'game-btn-cream'}`}
-              onClick={() => {
-                setAuthMode('login');
-                setErrorMsg(null);
-              }}
-            >
-              <LogIn size={15} /> Đăng nhập
-            </button>
-            <button
-              type="button"
-              className={`game-btn game-btn-sm ${authMode === 'register' ? 'game-btn-green' : 'game-btn-cream'}`}
-              onClick={() => {
-                setAuthMode('register');
-                setErrorMsg(null);
-              }}
-            >
-              <UserPlus size={15} /> Đăng ký mới
-            </button>
-          </div>
-
-          <form onSubmit={handleAuthSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <input
-              type="text"
-              placeholder="Tên đăng nhập (VD: admin hoặc student01)"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              required
-              style={{
-                padding: '10px 14px',
-                borderRadius: 14,
-                border: '3px solid var(--ink)',
-                fontWeight: 700,
-                fontSize: '0.92rem',
-              }}
-            />
-            {authMode === 'register' && (
-              <input
-                type="text"
-                placeholder="Tên hiển thị (VD: Nhà Khoa Học Tí Hon)"
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                style={{
-                  padding: '10px 14px',
-                  borderRadius: 14,
-                  border: '3px solid var(--ink)',
-                  fontWeight: 700,
-                  fontSize: '0.92rem',
-                }}
-              />
-            )}
-            <input
-              type="password"
-              placeholder="Mật khẩu (Admin demo: admin / admin123)"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              style={{
-                padding: '10px 14px',
-                borderRadius: 14,
-                border: '3px solid var(--ink)',
-                fontWeight: 700,
-                fontSize: '0.92rem',
-              }}
-            />
-
-            {errorMsg && (
-              <div style={{ color: '#be123c', fontWeight: 800, fontSize: '0.84rem' }}>{errorMsg}</div>
-            )}
-
-            <button type="submit" className="game-btn game-btn-gold game-btn-sm">
-              {authMode === 'login' ? 'Đăng Nhập Tài Khoản' : 'Tạo Tài Khoản & Lưu Tiến Độ'}
-            </button>
-          </form>
-        </section>
-      </div>
 
       {/* Achievements & Daily Quests */}
       <div className="settings-grid">

@@ -47,9 +47,14 @@ export default function App() {
   }, []);
 
   const inGameplay = screen === 'arena' || screen === 'lab';
+  const useKeyArtBackdrop = screen === 'auth' || screen === 'lobby';
 
   return (
-    <div className={`app-shell ${inGameplay ? 'in-gameplay' : ''}`}>
+    <div
+      className={`app-shell ${inGameplay ? 'in-gameplay' : ''} ${
+        useKeyArtBackdrop ? 'keyart-backdrop' : ''
+      }`}
+    >
       <RotatePrompt />
       <TopNavBar />
       <main className="main-content">

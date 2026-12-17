@@ -29,9 +29,9 @@ export function LobbyScreen() {
   };
 
   return (
-    <div className="title-screen">
-      {/* Compact Icon-Only Corner Bar (standard game style) */}
-      <div className="title-corner-bar">
+    <div className="lobby-right-stage">
+      {/* Pinned Top-Right Icon-Only Corner Bar */}
+      <div className="lobby-fixed-corner">
         <button
           type="button"
           className="icon-circle-btn"
@@ -83,61 +83,57 @@ export function LobbyScreen() {
         </button>
       </div>
 
-      {/* Center Hero: Logo + Animated Chibi & Time-Clone */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'flex-end',
-          justifyContent: 'center',
-          gap: 20,
-          flexWrap: 'wrap',
-        }}
-      >
-        <button
-          type="button"
-          onClick={cycleCharacter}
-          title={`Đổi nhân vật (đang chọn: ${characterSkin})`}
-          aria-label="Đổi nhân vật"
-          style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}
-        >
-          <ChibiHero size={92} />
-          <span className="sticker-badge" style={{ fontSize: '0.72rem', padding: '2px 8px' }}>
-            {characterSkin} ↻
-          </span>
-        </button>
+      {/* Positioned cleanly on the RIGHT open sky so the Scientist & Time Portal on the left stay 100% clear */}
+      <div className="lobby-right-panel">
         <img
           src="/chrono-lab-logo.jpg"
           alt="Chrono Lab: Kẻ Du Hành Thời Gian"
           style={{
-            width: 'min(260px, 64vw)',
-            height: 'min(260px, 64vw)',
+            width: 'min(220px, 56vw)',
+            height: 'min(220px, 56vw)',
             objectFit: 'cover',
-            borderRadius: 34,
-            border: '5px solid var(--ink)',
-            boxShadow: '0 10px 0 var(--ink), 0 18px 34px rgba(30, 27, 75, 0.25)',
+            borderRadius: 32,
+            border: '4px solid var(--ink)',
+            boxShadow: '0 9px 0 var(--ink), 0 18px 34px rgba(15, 23, 42, 0.35)',
           }}
         />
-        <ChibiHero size={82} hologram />
-      </div>
 
-      {/* Primary Game Action Buttons ONLY */}
-      <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', justifyContent: 'center', marginTop: 6 }}>
-        <button
-          type="button"
-          className="game-btn game-btn-green title-play-btn"
-          onClick={() => openLevel(activeLevelId)}
-        >
-          <Play size={24} fill="#ffffff" /> CHƠI NGAY
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          <button
+            type="button"
+            onClick={cycleCharacter}
+            title={`Đổi nhân vật (đang chọn: ${characterSkin})`}
+            aria-label="Đổi nhân vật"
+            style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}
+          >
+            <ChibiHero size={68} />
+            <span className="sticker-badge" style={{ fontSize: '0.72rem', padding: '2px 8px' }}>
+              {characterSkin} ↻
+            </span>
+          </button>
 
-        <button
-          type="button"
-          className="game-btn game-btn-gold"
-          style={{ padding: '16px 28px', fontSize: '1.15rem', borderRadius: 22, borderWidth: 4 }}
-          onClick={() => setScreen('zones')}
-        >
-          <Compass size={22} /> BẢN ĐỒ
-        </button>
+          <ChibiHero size={64} hologram />
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, width: 'min(300px, 86vw)' }}>
+          <button
+            type="button"
+            className="game-btn game-btn-green title-play-btn"
+            style={{ width: '100%' }}
+            onClick={() => openLevel(activeLevelId)}
+          >
+            <Play size={24} fill="#ffffff" /> CHƠI NGAY
+          </button>
+
+          <button
+            type="button"
+            className="game-btn game-btn-gold"
+            style={{ width: '100%', padding: '14px 26px', fontSize: '1.12rem', borderRadius: 20, borderWidth: 4 }}
+            onClick={() => setScreen('zones')}
+          >
+            <Compass size={21} /> BẢN ĐỒ (15 MÀN)
+          </button>
+        </div>
       </div>
     </div>
   );

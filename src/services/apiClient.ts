@@ -175,7 +175,12 @@ export const apiClient = {
     setToken(null);
   },
 
-  async register(usernameRaw: string, password: string, displayNameRaw: string): Promise<UserAccount> {
+  async register(
+    usernameRaw: string,
+    password: string,
+    displayNameRaw: string,
+    roleChoice: 'player' | 'admin' = 'player'
+  ): Promise<UserAccount> {
     if (!isLocalhostEnv()) {
       const res = await apiFetch<{ token: string; user: UserAccount }>('/api/auth/register', {
         method: 'POST',
@@ -183,6 +188,7 @@ export const apiClient = {
           username: usernameRaw,
           password,
           displayName: displayNameRaw,
+          role: roleChoice,
         }),
       });
       setToken(res.token);
@@ -203,7 +209,7 @@ export const apiClient = {
       username,
       displayName: displayNameRaw.trim() || username,
       avatar: 'scientist',
-      role: username === 'admin' ? 'admin' : 'player',
+      role: username === 'admin' ? 'admin' : roleChoice,
       banned: false,
       createdAt: new Date().toISOString().slice(0, 10),
       passwordHash,
