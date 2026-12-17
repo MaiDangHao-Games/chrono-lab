@@ -11,24 +11,32 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { ZONES } from '../data/zones';
+import type { CharacterSkin } from '../engine/spriteManager';
 import { apiClient, type UserAccount } from '../services/apiClient';
 import { useAppStore } from '../store/useAppStore';
+import { ChibiHero } from './cartoon/ChibiHero';
 import { StarRating } from './cartoon/StarRating';
 
-const AVATARS: { id: UserAccount['avatar']; emoji: string; label: string }[] = [
-  { id: 'scientist', emoji: '🧪', label: 'Nhà Hóa Học' },
-  { id: 'astronaut', emoji: '👩‍🚀', label: 'Phi Hành Gia' },
-  { id: 'inventor', emoji: '⚙️', label: 'Kỹ Sư Cổ Đại' },
-  { id: 'quantum', emoji: '⚛️', label: 'Chuyên Gia Lượng Tử' },
+const CHARACTER_CHOICES: {
+  skin: CharacterSkin;
+  avatarId: UserAccount['avatar'];
+  label: string;
+}[] = [
+  { skin: 'Mask Dude', avatarId: 'scientist', label: 'Mask Dude' },
+  { skin: 'Virtual Guy', avatarId: 'astronaut', label: 'Virtual Guy' },
+  { skin: 'Ninja Frog', avatarId: 'inventor', label: 'Ninja Frog' },
+  { skin: 'Pink Man', avatarId: 'quantum', label: 'Pink Man' },
 ];
 
 export function ProfileScreen() {
   const user = useAppStore((s) => s.user);
+  const characterSkin = useAppStore((s) => s.settings.characterSkin);
   const levelProgress = useAppStore((s) => s.levelProgress);
   const runHistory = useAppStore((s) => s.runHistory);
   const setUser = useAppStore((s) => s.setUser);
   const logoutToGuest = useAppStore((s) => s.logoutToGuest);
   const updateAvatar = useAppStore((s) => s.updateAvatar);
+  const updateSettings = useAppStore((s) => s.updateSettings);
   const setScreen = useAppStore((s) => s.setScreen);
 
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
@@ -38,7 +46,8 @@ export function ProfileScreen() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const totalStars = Object.values(levelProgress).reduce((sum, p) => sum + p.stars, 0);
-  const maxStars = ZONES.reduce((sum, z) => sum + z.levels.length * 3, 0);
+  const totalLevels = ZONES.reduce((sum, z) => sum + z.levels.length, 0);
+  const maxStars = totalLevels * 3;
   const completedCount = Object.keys(levelProgress).length;
 
   const zoneStars = (zoneId: string) => {
@@ -118,34 +127,34 @@ export function ProfileScreen() {
         <section className="cartoon-card" style={{ background: 'linear-gradient(180deg, #ffffff 0%, #fef9c3 100%)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-              <div
-                style={{
-                  width: 64,
-                  height: 64,
-                  borderRadius: 20,
-                  border: '3.5px solid var(--ink)',
-                  background: '#e0f2fe',
-                  display: 'grid',
-                  placeItems: 'center',
-                  fontSize: '2rem',
-                  boxShadow: '0 4px 0 var(--ink)',
-                }}
-              >
-                {AVATARS.find((a) => a.id === user.avatar)?.emoji ?? '🧪'}
-              </div>
-              <div>
-                <span className="sticker-badge">
-                  {user.role === 'admin'
-                    ? '👑 GIÁO VIÊN / ADMIN'
-                    : user.role === 'guest'
-                    ? '🎒 CHẾ ĐỘ CHƠI THỬ (GUEST)'
-                    : '🎓 TÀI KHOẢN HỌC SINH'}
-                </span>
-                <h1 style={{ fontSize: '1.5rem', marginTop: 4 }}>{user.displayName}</h1>
-                <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--ink-soft)' }}>
-                  @{user.username} · {totalStars}/{maxStars} Sao · {completedCount}/9 Màn
+                <div
+                  style={{
+                    width: 68,
+                    height: 68,
+                    borderRadius: 20,
+                    border: '3.5px solid var(--ink)',
+                    background: '#e0f2fe',
+                    display: 'grid',
+                    placeItems: 'center',
+                    boxShadow: '0 4px 0 var(--ink)',
+                    overflow: 'hidden',
+                  }}
+                >
+                  <ChibiHero size={56} />
                 </div>
-              </div>
+                <div>
+                  <span className="sticker-badge">
+                    {user.role === 'admin'
+                      ? '👑 GIÁO VIÊN / ADMIN'
+                      : user.role === 'guest'
+                      ? '🎒 CHẾ ĐỘ CHƠI THỬ (GUEST)'
+                      : '🎓 TÀI KHOẢN HỌC SINH'}
+                  </span>
+                  <h1 style={{ fontSize: '1.5rem', marginTop: 4 }}>{user.displayName}</h1>
+                  <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--ink-soft)' }}>
+                    @{user.username} · {totalStars}/{maxStars} Sao · {completedCount}/{totalLevels} Màn
+                  </div>
+                </div>
             </div>
 
             <div style={{ display: 'flex', gap: 8 }}>
@@ -172,21 +181,35 @@ export function ProfileScreen() {
 
           <div style={{ marginTop: 18 }}>
             <div className="control-label" style={{ marginBottom: 8 }}>
-              CHỌN AVATAR NHÀ KHOA HỌC
+              CHỌN NHÂN VẬT &amp; AVATAR
             </div>
             <div className="segmented-row">
-              {AVATARS.map((av) => (
-                <button
-                  key={av.id}
-                  type="button"
-                  className={`game-btn game-btn-sm ${
-                    user.avatar === av.id ? 'game-btn-gold' : 'game-btn-cream'
-                  }`}
-                  onClick={() => updateAvatar(av.id)}
-                >
-                  <span>{av.emoji}</span> {av.label}
-                </button>
-              ))}
+              {CHARACTER_CHOICES.map((ch) => {
+                const selected = characterSkin === ch.skin;
+                const previewUrl = encodeURI(`/Free/Main Characters/${ch.skin}/Jump (32x32).png`);
+                return (
+                  <button
+                    key={ch.skin}
+                    type="button"
+                    className={`game-btn game-btn-sm ${
+                      selected ? 'game-btn-gold' : 'game-btn-cream'
+                    }`}
+                    onClick={() => {
+                      updateSettings({ characterSkin: ch.skin });
+                      updateAvatar(ch.avatarId);
+                    }}
+                  >
+                    <img
+                      src={previewUrl}
+                      alt={ch.label}
+                      width={24}
+                      height={24}
+                      style={{ imageRendering: 'pixelated', display: 'block' }}
+                    />
+                    <span>{ch.label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 

@@ -42,8 +42,12 @@ body,
   width: 100%;
   color: var(--ink);
   font-family: var(--font-body);
-  background: linear-gradient(180deg, #38bdf8 0%, #7dd3fc 42%, #bae6fd 78%, #fef9c3 100%);
-  background-attachment: fixed;
+  background-color: #7dd3fc;
+  background-image: url('/Free/Background/Blue.png');
+  background-size: 64px 64px;
+  background-repeat: repeat;
+  image-rendering: pixelated;
+  animation: pixelBgScroll 8s linear infinite;
   -webkit-font-smoothing: antialiased;
   cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M4 3L25 14.5L16.2 17.2L12.5 26L4 3Z' fill='%23fde047' stroke='%231e1b4b' stroke-width='3' stroke-linejoin='round'/%3E%3Ccircle cx='12' cy='12' r='2.2' fill='%2338bdf8'/%3E%3C/svg%3E") 4 3, auto;
 }
@@ -71,6 +75,16 @@ button {
 }
 
 /* Keyframes */
+@keyframes pixelIdle11 {
+  from { background-position: 0 0; }
+  to { background-position: var(--sprite-end, -704px) 0; }
+}
+
+@keyframes pixelBgScroll {
+  from { background-position: 0 0; }
+  to { background-position: 0 64px; }
+}
+
 @keyframes floatCloud {
   0%, 100% { transform: translateX(0px); }
   50% { transform: translateX(28px); }
@@ -528,15 +542,24 @@ button {
 }
 
 .world-land-mechanics {
-  background: linear-gradient(180deg, #60a5fa 0%, #bae6fd 44%, #86efac 44%, #4ade80 76%, #d97706 76%, #b45309 100%);
+  background-image: url('/Free/Background/Yellow.png');
+  background-size: 64px 64px;
+  background-repeat: repeat;
+  image-rendering: pixelated;
 }
 
 .world-land-optics {
-  background: linear-gradient(180deg, #1d4ed8 0%, #3b82f6 38%, #38bdf8 66%, #e0f2fe 66%, #cbd5e1 100%);
+  background-image: url('/Free/Background/Blue.png');
+  background-size: 64px 64px;
+  background-repeat: repeat;
+  image-rendering: pixelated;
 }
 
 .world-land-quantum {
-  background: linear-gradient(180deg, #4c1d95 0%, #7c3aed 45%, #22d3ee 75%, #312e81 75%, #1e1b4b 100%);
+  background-image: url('/Free/Background/Purple.png');
+  background-size: 64px 64px;
+  background-repeat: repeat;
+  image-rendering: pixelated;
 }
 
 .world-land-inner {

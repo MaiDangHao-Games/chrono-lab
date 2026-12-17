@@ -1,39 +1,7 @@
 import { getMirrorEndpoints } from './optics';
 import type { EngineRenderState } from './physicsEngine';
+import { spriteManager, type CharacterSkin } from './spriteManager';
 import type { PlayerAction } from './types';
-
-function drawGear(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  r: number,
-  angle: number,
-  color: string
-): void {
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.rotate(angle);
-  ctx.fillStyle = color;
-  ctx.strokeStyle = '#1e1b4b';
-  ctx.lineWidth = 3.5;
-  for (let i = 0; i < 8; i++) {
-    ctx.save();
-    ctx.rotate((i * Math.PI) / 4);
-    ctx.fillRect(-6, -r - 7, 12, 12);
-    ctx.strokeRect(-6, -r - 7, 12, 12);
-    ctx.restore();
-  }
-  ctx.beginPath();
-  ctx.arc(0, 0, r, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#fef3c7';
-  ctx.beginPath();
-  ctx.arc(0, 0, r * 0.35, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  ctx.restore();
-}
 
 function drawChibiCharacter(
   ctx: CanvasRenderingContext2D,
@@ -127,45 +95,140 @@ function drawChibiCharacter(
   ctx.restore();
 }
 
+function drawPixelCharacter(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  facing: 1 | -1,
+  action: PlayerAction,
+  inverted: boolean,
+  isClone: boolean,
+  timeSec: number,
+  skin: CharacterSkin
+): void {
+  const sprites = spriteManager.getCharacterSprites(skin);
+  let sheet = sprites.idle;
+  let fps = 14;
+  if (action === 'run' || action === 'push') {
+    sheet = sprites.run;
+    fps = 18;
+  } else if (action === 'jump') {
+    sheet = sprites.jump;
+    fps = 1;
+  } else if (action === 'fall') {
+    sheet = sprites.fall;
+    fps = 1;
+  } else if (action === 'wall_slide') {
+    sheet = sprites.wallSlide;
+    fps = 14;
+  }
+
+  if (spriteManager.isReady(sheet)) {
+    const frameW = 32;
+    const frameH = 32;
+    const totalFrames = Math.max(1, Math.floor(sheet.naturalWidth / frameW));
+    const frameIdx = totalFrames > 1 ? Math.floor(timeSec * fps) % totalFrames : 0;
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.translate(x + w / 2, y + h / 2);
+    if (inverted) ctx.scale(1, -1);
+    if (facing === -1) ctx.scale(-1, 1);
+
+    if (isClone) {
+      ctx.globalAlpha = 0.72;
+      ctx.filter = 'hue-rotate(155deg) saturate(1.8) brightness(1.15)';
+      ctx.shadowColor = '#38bdf8';
+      ctx.shadowBlur = 14;
+    }
+
+    // Draw 32x32 sprite scaled up crisply to 58x58 aligned with feet
+    const drawSize = 58;
+    ctx.drawImage(
+      sheet,
+      frameIdx * frameW,
+      0,
+      frameW,
+      frameH,
+      -drawSize / 2,
+      -drawSize / 2 - 2,
+      drawSize,
+      drawSize
+    );
+    ctx.restore();
+    return;
+  }
+
+  // Fallback vector chibi while images load
+  drawChibiCharacter(ctx, x, y, w, h, facing, action, inverted, isClone, timeSec);
+}
+
 export function renderEngineFrame(
   ctx: CanvasRenderingContext2D,
-  state: EngineRenderState
+  state: EngineRenderState,
+  characterSkin: CharacterSkin = 'Mask Dude'
 ): void {
   const { level, cameraX, cameraY, timeSec } = state;
   const vw = ctx.canvas.width;
   const vh = ctx.canvas.height;
 
-  // 1. Era-Specific Cartoon Sky Backdrop (screen space)
-  const grad = ctx.createLinearGradient(0, 0, 0, vh);
-  if (level.zoneId === 'mechanics') {
-    grad.addColorStop(0, '#38bdf8');
-    grad.addColorStop(0.68, '#bae6fd');
-    grad.addColorStop(1, '#fef08a');
-  } else if (level.zoneId === 'optics') {
-    grad.addColorStop(0, '#1e3a8a');
-    grad.addColorStop(0.58, '#0284c7');
-    grad.addColorStop(1, '#7dd3fc');
-  } else {
-    grad.addColorStop(0, '#4c1d95');
-    grad.addColorStop(0.58, '#7c3aed');
-    grad.addColorStop(1, '#22d3ee');
-  }
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, vw, vh);
+  // 1. Pixel Adventure Scrolling Tiled Background (screen space)
+  const bgPath =
+    level.zoneId === 'mechanics'
+      ? '/Free/Background/Yellow.png'
+      : level.zoneId === 'optics'
+      ? '/Free/Background/Blue.png'
+      : '/Free/Background/Purple.png';
+  const bgImg = spriteManager.load(bgPath);
 
-  // Parallax Era Decorations
-  if (level.zoneId === 'mechanics') {
-    ctx.fillStyle = 'rgba(255,255,255,0.88)';
-    for (let i = 0; i < 3; i++) {
-      const cx = ((timeSec * (14 + i * 5) + i * 420 - cameraX * 0.2) % (vw + 240)) - 120;
-      const cy = 74 + i * 44;
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, 56, 20, 0, 0, Math.PI * 2);
-      ctx.ellipse(cx + 28, cy - 10, 32, 20, 0, 0, Math.PI * 2);
-      ctx.fill();
+  if (spriteManager.isReady(bgImg)) {
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    const tile = 64;
+    const offY = Math.floor((timeSec * 18) % tile);
+    const offX = Math.floor((-cameraX * 0.15) % tile);
+    for (let x = offX - tile; x < vw + tile; x += tile) {
+      for (let y = offY - tile; y < vh + tile; y += tile) {
+        ctx.drawImage(bgImg, x, y, tile, tile);
+      }
     }
-    drawGear(ctx, 1080 - cameraX * 0.15, 500, 48, timeSec * 0.6, '#f59e0b');
-    drawGear(ctx, 1168 - cameraX * 0.15, 558, 32, -timeSec * 0.9, '#fbbf24');
+    ctx.restore();
+  } else {
+    const grad = ctx.createLinearGradient(0, 0, 0, vh);
+    if (level.zoneId === 'mechanics') {
+      grad.addColorStop(0, '#38bdf8');
+      grad.addColorStop(0.68, '#bae6fd');
+      grad.addColorStop(1, '#fef08a');
+    } else if (level.zoneId === 'optics') {
+      grad.addColorStop(0, '#1e3a8a');
+      grad.addColorStop(0.58, '#0284c7');
+      grad.addColorStop(1, '#7dd3fc');
+    } else {
+      grad.addColorStop(0, '#4c1d95');
+      grad.addColorStop(0.58, '#7c3aed');
+      grad.addColorStop(1, '#22d3ee');
+    }
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, vw, vh);
+  }
+
+  // Parallax Era Decorations (Pixel Adventure Saw/Gears instead of vector clouds/gears)
+  if (level.zoneId === 'mechanics') {
+    const sawImg = spriteManager.load('/Free/Traps/Saw/On (38x38).png');
+    if (spriteManager.isReady(sawImg)) {
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.globalAlpha = 0.72;
+      const totalF = Math.max(1, Math.floor(sawImg.naturalWidth / 38));
+      const fIdx = Math.floor(timeSec * 14) % totalF;
+      const gx1 = 1030 - cameraX * 0.15;
+      const gx2 = 1118 - cameraX * 0.15;
+      ctx.drawImage(sawImg, fIdx * 38, 0, 38, 38, gx1 - 46, 460 - 46, 92, 92);
+      ctx.drawImage(sawImg, ((totalF - 1 - fIdx) * 38), 0, 38, 38, gx2 - 32, 528 - 32, 64, 64);
+      ctx.restore();
+    }
   } else if (level.zoneId === 'optics') {
     for (let i = 0; i < 24; i++) {
       const sx = (i * 83 + 30) % vw;
@@ -191,9 +254,99 @@ export function renderEngineFrame(
   ctx.save();
   ctx.translate(-cameraX + state.vfx.shakeOffsetX, -cameraY + state.vfx.shakeOffsetY);
 
-  // 2. Platforms, Doors & Elevators
+  // 2. Platforms, Doors & Elevators (100% Pixel Adventure Sprites)
+  const terrainImg = spriteManager.load('/Free/Terrain/Terrain (16x16).png');
+  const brownPlatImg = spriteManager.load('/Free/Traps/Platforms/Brown On (32x8).png');
+  const greyPlatImg = spriteManager.load('/Free/Traps/Platforms/Grey On (32x8).png');
+  const blockImg = spriteManager.load('/Free/Traps/Blocks/Idle.png');
+  const terrainReady = spriteManager.isReady(terrainImg);
+
   for (const p of state.platforms) {
     ctx.save();
+    // Floating jumping platforms (thin ledges) & moving/elevator platforms -> Pixel Adventure animated platforms
+    const isFloatingLedge = p.kind === 'solid' && p.h <= 32 && p.y > 40 && p.y < 600;
+    if ((isFloatingLedge || p.kind === 'moving' || p.kind === 'elevator') && spriteManager.isReady(brownPlatImg)) {
+      const platSheet =
+        p.kind === 'moving' || p.kind === 'elevator' || level.zoneId !== 'mechanics'
+          ? greyPlatImg
+          : brownPlatImg;
+      if (spriteManager.isReady(platSheet)) {
+        ctx.imageSmoothingEnabled = false;
+        const frames = Math.max(1, Math.floor(platSheet.naturalWidth / 32));
+        const fIdx = Math.floor(timeSec * 12) % frames;
+        const segW = 64;
+        const segH = Math.max(20, p.h);
+        for (let tx = p.x; tx < p.x + p.w; tx += segW) {
+          const drawW = Math.min(segW, p.x + p.w - tx);
+          ctx.drawImage(platSheet, fIdx * 32, 0, 32, 8, tx, p.y, drawW, segH);
+        }
+        if (state.friction === 0.05) {
+          ctx.fillStyle = 'rgba(103, 232, 249, 0.5)';
+          ctx.fillRect(p.x, p.y, p.w, 6);
+        }
+        ctx.restore();
+        continue;
+      }
+    }
+
+    // Doors -> Stacked Pixel Adventure Block sprites
+    if (p.kind === 'door' && spriteManager.isReady(blockImg)) {
+      ctx.imageSmoothingEnabled = false;
+      const cell = Math.max(24, p.w);
+      for (let ty = p.y; ty < p.y + p.h; ty += cell) {
+        const drawH = Math.min(cell, p.y + p.h - ty);
+        ctx.drawImage(blockImg, p.x, ty, p.w, drawH);
+      }
+      ctx.fillStyle = 'rgba(251, 113, 133, 0.32)';
+      ctx.fillRect(p.x, p.y, p.w, p.h);
+      ctx.restore();
+      continue;
+    }
+
+    if (p.kind === 'solid' && terrainReady) {
+      ctx.imageSmoothingEnabled = false;
+      ctx.beginPath();
+      ctx.roundRect(p.x, p.y, p.w, p.h, 4);
+      ctx.clip();
+
+      // Tile coords in Pixel Adventure Terrain (16x16).png
+      const srcTopX = level.zoneId === 'mechanics' ? 112 : level.zoneId === 'optics' ? 208 : 16;
+      const srcTopY = level.zoneId === 'quantum' ? 128 : 0;
+      const srcBodyX = srcTopX;
+      const srcBodyY = srcTopY + 16;
+      const tileSize = 32;
+
+      for (let tx = p.x; tx < p.x + p.w; tx += tileSize) {
+        for (let ty = p.y; ty < p.y + p.h; ty += tileSize) {
+          const isTopRow = ty === p.y;
+          ctx.drawImage(
+            terrainImg,
+            isTopRow ? srcTopX : srcBodyX,
+            isTopRow ? srcTopY : srcBodyY,
+            16,
+            16,
+            tx,
+            ty,
+            tileSize,
+            tileSize
+          );
+        }
+      }
+
+      if (state.friction === 0.05) {
+        ctx.fillStyle = 'rgba(103, 232, 249, 0.55)';
+        ctx.fillRect(p.x, p.y, p.w, 10);
+      }
+      ctx.restore();
+
+      ctx.save();
+      ctx.strokeStyle = '#1e1b4b';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(p.x, p.y, p.w, p.h);
+      ctx.restore();
+      continue;
+    }
+
     let bodyFill = '#b45309';
     let trimFill = '#22c55e';
     if (level.zoneId === 'optics') {
@@ -222,7 +375,6 @@ export function renderEngineFrame(
     ctx.fill();
     ctx.stroke();
 
-    // Top trim strip
     if (p.h >= 20 && p.kind !== 'door') {
       ctx.fillStyle = trimFill;
       ctx.fillRect(p.x + 2, p.y + 2, p.w - 4, 8);
@@ -230,41 +382,60 @@ export function renderEngineFrame(
     ctx.restore();
   }
 
-  // 3. Hazards (Spikes)
+  // 3. Hazards (Pixel Adventure Spikes)
+  const spikeImg = spriteManager.load('/Free/Traps/Spikes/Idle.png');
+  const spikeReady = spriteManager.isReady(spikeImg);
   for (const h of level.hazards) {
     ctx.save();
-    ctx.fillStyle = '#fb7185';
-    ctx.strokeStyle = '#1e1b4b';
-    ctx.lineWidth = 2.5;
-    const toothW = 20;
-    const count = Math.max(1, Math.floor(h.w / toothW));
-    const step = h.w / count;
-    for (let i = 0; i < count; i++) {
-      ctx.beginPath();
-      ctx.moveTo(h.x + i * step, h.y + h.h);
-      ctx.lineTo(h.x + i * step + step / 2, h.y);
-      ctx.lineTo(h.x + (i + 1) * step, h.y + h.h);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+    if (spikeReady) {
+      ctx.imageSmoothingEnabled = false;
+      const tileW = 28;
+      for (let sx = h.x; sx < h.x + h.w; sx += tileW) {
+        const wDraw = Math.min(tileW, h.x + h.w - sx);
+        ctx.drawImage(spikeImg, sx, h.y - 4, wDraw, h.h + 4);
+      }
+    } else {
+      ctx.fillStyle = '#fb7185';
+      ctx.strokeStyle = '#1e1b4b';
+      ctx.lineWidth = 2.5;
+      const toothW = 20;
+      const count = Math.max(1, Math.floor(h.w / toothW));
+      const step = h.w / count;
+      for (let i = 0; i < count; i++) {
+        ctx.beginPath();
+        ctx.moveTo(h.x + i * step, h.y + h.h);
+        ctx.lineTo(h.x + i * step + step / 2, h.y);
+        ctx.lineTo(h.x + (i + 1) * step, h.y + h.h);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
     }
     ctx.restore();
   }
 
-  // 4. Hydraulic Weight Scales
+  // 4. Hydraulic Weight Scales (Pixel Adventure Metallic Plate)
+  const scalePlateImg = spriteManager.load('/Free/Traps/Platforms/Grey Off.png');
   for (const s of level.scales) {
     const currentKg = state.scaleWeights.get(s.id) ?? 0;
     const met = currentKg >= s.requiredKg;
     const dip = met ? 6 : Math.min(4, (currentKg / s.requiredKg) * 4);
 
     ctx.save();
-    ctx.fillStyle = met ? '#22c55e' : '#fb7185';
-    ctx.strokeStyle = '#1e1b4b';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.roundRect(s.x, s.y + dip, s.w, s.h - dip, 6);
-    ctx.fill();
-    ctx.stroke();
+    if (spriteManager.isReady(scalePlateImg)) {
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(scalePlateImg, s.x, s.y + dip, s.w, Math.max(14, s.h - dip));
+      ctx.fillStyle = met ? 'rgba(34, 197, 94, 0.45)' : 'rgba(251, 113, 133, 0.45)';
+      ctx.fillRect(s.x, s.y + dip, s.w, 6);
+    } else {
+      ctx.fillStyle = met ? '#22c55e' : '#fb7185';
+      ctx.strokeStyle = '#1e1b4b';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(s.x, s.y + dip, s.w, s.h - dip, 6);
+      ctx.fill();
+      ctx.stroke();
+    }
 
     // Weight pill label + analog hydraulic gauge dial
     const ratio = Math.min(1, currentKg / s.requiredKg);
@@ -420,45 +591,70 @@ export function renderEngineFrame(
     ctx.restore();
   }
 
-  // 9. Mass Crates (30kg / 50kg)
+  // 9. Mass Crates (Pixel Adventure Box1=30kg / Box2=50kg)
+  const box1Img = spriteManager.load('/Free/Items/Boxes/Box1/Idle.png');
+  const box2Img = spriteManager.load('/Free/Items/Boxes/Box2/Idle.png');
   for (const c of state.crates) {
     ctx.save();
-    ctx.fillStyle = c.massKg === 50 ? '#f59e0b' : '#fde047';
+    const img = c.massKg === 50 ? box2Img : box1Img;
+    if (spriteManager.isReady(img)) {
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(img, c.x - 4, c.y - 2, c.w + 8, c.h + 4);
+    } else {
+      ctx.fillStyle = c.massKg === 50 ? '#f59e0b' : '#fde047';
+      ctx.strokeStyle = '#1e1b4b';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.roundRect(c.x, c.y, c.w, c.h, 8);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Crisp mass pill on crate
+    ctx.fillStyle = 'rgba(255,253,245,0.92)';
     ctx.strokeStyle = '#1e1b4b';
-    ctx.lineWidth = 3.5;
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(c.x, c.y, c.w, c.h, 8);
+    ctx.roundRect(c.x + c.w / 2 - 20, c.y + c.h / 2 - 9, 40, 18, 6);
     ctx.fill();
     ctx.stroke();
-
     ctx.fillStyle = '#1e1b4b';
-    ctx.font = '700 14px "Fredoka", sans-serif';
+    ctx.font = '700 11px "JetBrains Mono", monospace';
     ctx.textAlign = 'center';
-    ctx.fillText(`${c.massKg}kg`, c.x + c.w / 2, c.y + c.h / 2 + 5);
+    ctx.fillText(`${c.massKg}kg`, c.x + c.w / 2, c.y + c.h / 2 + 4);
     ctx.restore();
   }
 
-  // 10. Time Core Portal
+  // 10. Time Core Portal (Pixel Adventure End Trophy!)
   const portal = level.portal;
   const pcx = portal.x + portal.w / 2;
   const pcy = portal.y + portal.h / 2;
-  const pulse = 30 + Math.sin(timeSec * 4) * 4;
+  const trophyIdle = spriteManager.load('/Free/Items/Checkpoints/End/End (Idle).png');
+  const trophyActive = spriteManager.load('/Free/Items/Checkpoints/End/End (Pressed) (64x64).png');
   ctx.save();
-  ctx.fillStyle = state.portalUnlocked ? '#c084fc' : '#94a3b8';
-  ctx.strokeStyle = '#1e1b4b';
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.arc(pcx, pcy, pulse, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = state.portalUnlocked ? '#fde047' : '#cbd5e1';
-  ctx.beginPath();
-  ctx.arc(pcx, pcy, pulse * 0.5, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
+  if (state.portalUnlocked && spriteManager.isReady(trophyActive)) {
+    ctx.imageSmoothingEnabled = false;
+    const totalF = Math.max(1, Math.floor(trophyActive.naturalWidth / 64));
+    const fIdx = Math.floor(timeSec * 12) % totalF;
+    ctx.drawImage(trophyActive, fIdx * 64, 0, 64, 64, pcx - 44, portal.y + portal.h - 86, 88, 88);
+  } else if (spriteManager.isReady(trophyIdle)) {
+    ctx.imageSmoothingEnabled = false;
+    ctx.globalAlpha = state.portalUnlocked ? 1 : 0.45;
+    ctx.drawImage(trophyIdle, pcx - 44, portal.y + portal.h - 86, 88, 88);
+    ctx.globalAlpha = 1;
+  } else {
+    const pulse = 30 + Math.sin(timeSec * 4) * 4;
+    ctx.fillStyle = state.portalUnlocked ? '#c084fc' : '#94a3b8';
+    ctx.strokeStyle = '#1e1b4b';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(pcx, pcy, pulse, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
 
   ctx.fillStyle = '#fffdf5';
+  ctx.strokeStyle = '#1e1b4b';
   ctx.lineWidth = 2.5;
   ctx.beginPath();
   ctx.roundRect(pcx - 52, portal.y - 30, 104, 22, 8);
@@ -492,10 +688,10 @@ export function renderEngineFrame(
     ctx.restore();
   }
 
-  // 12. Active Time-Clone Hologram (50kg)
+  // 12. Active Time-Clone Hologram (50kg Pixel Adventure Sprite)
   if (state.clone.activeClone) {
     const cl = state.clone.activeClone;
-    drawChibiCharacter(
+    drawPixelCharacter(
       ctx,
       cl.x,
       cl.y,
@@ -505,12 +701,13 @@ export function renderEngineFrame(
       cl.action,
       state.gravity < 0,
       true,
-      timeSec
+      timeSec,
+      characterSkin
     );
   }
 
-  // 13. Main Player
-  drawChibiCharacter(
+  // 13. Main Player (Pixel Adventure Sprite)
+  drawPixelCharacter(
     ctx,
     state.player.x,
     state.player.y,
@@ -520,7 +717,8 @@ export function renderEngineFrame(
     state.player.action,
     state.gravity < 0,
     false,
-    timeSec
+    timeSec,
+    characterSkin
   );
 
   // 13.5 VFX Particles (Time Rewind, Laser Sparks, Dust)

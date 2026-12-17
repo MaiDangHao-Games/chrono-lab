@@ -1,5 +1,13 @@
-import { Keyboard, Monitor, Shield, Smartphone, Volume2, VolumeX } from 'lucide-react';
+import { Keyboard, Monitor, Shield, Smartphone, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import type { CharacterSkin } from '../engine/spriteManager';
 import { useAppStore } from '../store/useAppStore';
+
+const CHARACTER_SKINS: { id: CharacterSkin; label: string }[] = [
+  { id: 'Mask Dude', label: 'Mask Dude' },
+  { id: 'Virtual Guy', label: 'Virtual Guy' },
+  { id: 'Ninja Frog', label: 'Ninja Frog' },
+  { id: 'Pink Man', label: 'Pink Man' },
+];
 
 export function SettingsScreen() {
   const settings = useAppStore((s) => s.settings);
@@ -133,6 +141,37 @@ export function SettingsScreen() {
             </button>
           </div>
         </section>
+      </div>
+
+      <div
+        className="cartoon-card"
+        style={{
+          padding: '16px 20px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 12,
+          flexWrap: 'wrap',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <Sparkles size={20} color="#d97706" />
+          <span style={{ fontWeight: 800 }}>Nhân Vật Chính (Pixel Adventure)</span>
+        </div>
+        <div className="segmented-row">
+          {CHARACTER_SKINS.map((sk) => (
+            <button
+              key={sk.id}
+              type="button"
+              className={`game-btn game-btn-sm ${
+                settings.characterSkin === sk.id ? 'game-btn-gold' : 'game-btn-cream'
+              }`}
+              onClick={() => updateSettings({ characterSkin: sk.id })}
+            >
+              {sk.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div

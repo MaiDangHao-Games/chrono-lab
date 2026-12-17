@@ -97,7 +97,7 @@ export function PhysicsLabScreen() {
       jumpJustPressed = false;
       tIn.jumpPressed = false;
       engine.update(dt, input);
-      renderEngineFrame(ctx, engine.getRenderState());
+      renderEngineFrame(ctx, engine.getRenderState(), useAppStore.getState().settings.characterSkin);
       rafId = requestAnimationFrame(loop);
     };
 

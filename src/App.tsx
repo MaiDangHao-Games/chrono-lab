@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useAppStore } from './store/useAppStore';
 import { audioManager } from './engine/audioManager';
+import { spriteManager } from './engine/spriteManager';
 import { TopNavBar } from './components/TopNavBar';
 import { RotatePrompt } from './components/RotatePrompt';
 import { AuthScreen } from './components/AuthScreen';
@@ -19,6 +20,7 @@ export default function App() {
   const syncCloudData = useAppStore((s) => s.syncCloudData);
 
   useEffect(() => {
+    spriteManager.preloadAll();
     void syncCloudData();
   }, [syncCloudData]);
 
@@ -48,11 +50,6 @@ export default function App() {
 
   return (
     <div className={`app-shell ${inGameplay ? 'in-gameplay' : ''}`}>
-      <div className="sky-decor" aria-hidden="true">
-        <div className="cloud cloud-1" />
-        <div className="cloud cloud-2" />
-      </div>
-
       <RotatePrompt />
       <TopNavBar />
       <main className="main-content">

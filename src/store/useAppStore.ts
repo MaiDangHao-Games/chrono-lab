@@ -7,6 +7,8 @@ import {
   type UserAccount,
 } from '../services/apiClient';
 
+import type { CharacterSkin } from '../engine/spriteManager';
+
 export type ScreenId =
   | 'auth'
   | 'lobby'
@@ -29,6 +31,7 @@ export interface AppSettings {
   showFps: boolean;
   mobileControls: 'auto' | 'always' | 'off';
   controlScheme: 'wasd' | 'arrows';
+  characterSkin: CharacterSkin;
 }
 
 export interface LevelProgressEntry {
@@ -49,6 +52,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   showFps: true,
   mobileControls: 'auto',
   controlScheme: 'wasd',
+  characterSkin: 'Mask Dude',
 };
 
 const GUEST_USER: UserAccount = {
